@@ -6,7 +6,8 @@ export async function browserCheck(
   second: string,
 ) {
   process.env.VITE_CLIENT_ID = "local";
-  process.env.VITE_DB_URI = "http://127.0.0.1:3000";
+  process.env.VITE_DB_URI =
+    "http://127.0.0.1:" + (process.env.TEST_DB_PORT || "3000");
   process.env.VITE_DB_NAME = database;
   const server = await createServer({
     server: { host: "127.0.0.1", port: 4190, strictPort: true },

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { DbConnection, tables } from "../src/bindings/index";
 import assert from "node:assert/strict";
-const uri = "http://127.0.0.1:3000";
+const uri = "http://127.0.0.1:" + (process.env.TEST_DB_PORT || "3000");
 const identity = async () =>
   (await (await fetch(uri + "/v1/identity", { method: "POST" })).json()) as {
     identity: string;
@@ -28,12 +28,12 @@ writeFileSync(
 );
 writeFileSync(
   path + "/src/config.ts",
-  `export const clientId='local',owner='${alice.identity}',worker='${sender.identity}'`,
+  `export const clientId='local',worker='${sender.identity}'`,
 );
 execFileSync(
   "spacetime",
   ["publish", database, "--server", uri, "--anonymous", "-p", path, "-y"],
-  { stdio: "inherit" },
+  { stdio: "inherit", env: { ...process.env, ARCADE_OWNER: alice.identity } },
 );
 const connect = (token: string) =>
   new Promise<DbConnection>((resolve, reject) => {

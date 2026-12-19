@@ -6,7 +6,7 @@ import {
   ScheduleAt,
   type ReducerCtx,
 } from "spacetimedb/server";
-import { clientId, owner, worker } from "./config";
+import { clientId, worker } from "./config";
 const profiles = table({}, { id: t.identity().primaryKey(), name: t.string() });
 const sessions = table(
   {},
@@ -38,7 +38,10 @@ const ticks = table(
   {},
   { scheduledId: t.u64().primaryKey().autoInc(), scheduledAt: t.scheduleAt() },
 );
-const db = schema({ profiles, sessions, devices, jobs, ticks });
+const db = schema(
+  { profiles, sessions, devices, jobs, ticks },
+  { env: { ARCADE_OWNER: t.option(t.string()) } },
+);
 export default db;
 type Context = ReducerCtx<typeof db.schemaType>;
 function authenticate(ctx: Context) {
@@ -123,7 +126,7 @@ export const roster = db.view(
         me,
         name: p.name,
         game: tabs.find((s) => s.game)?.game ?? "",
-        canTest: me && ctx.sender.toHexString() === owner,
+        canTest: me && ctx.sender.toHexString() === ctx.env.ARCADE_OWNER,
       });
     }
     return players;
@@ -167,7 +170,8 @@ export const device = db.reducer(
 );
 export const testPush = db.reducer((ctx) => {
   authenticate(ctx);
-  if (ctx.sender.toHexString() !== owner) throw new SenderError("Owner only");
+  if (ctx.sender.toHexString() !== ctx.env.ARCADE_OWNER)
+    throw new SenderError("Owner only");
   const targets = [...ctx.db.devices.id.filter(ctx.sender)];
   if (!targets.length)
     throw new SenderError("Enable notifications on a device first");
@@ -193,7 +197,7 @@ export const outbox = db.view(
     if (ctx.sender.toHexString() !== worker) return [];
     return [...ctx.db.jobs.iter()].flatMap((j) => {
       const d = ctx.db.devices.endpoint.find(j.endpoint);
-      return d && d.id.toHexString() === owner
+      return d && d.id.toHexString() === ctx.env.ARCADE_OWNER
         ? [{ job: j.job, endpoint: d.endpoint, auth: d.auth, p256dh: d.p256dh }]
         : [];
     });
