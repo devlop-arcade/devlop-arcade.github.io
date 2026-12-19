@@ -27,14 +27,8 @@ jobs:
           node-version: 24
       - name: Build approved game into hub
         working-directory: hub
-        env:
-          VITE_CLIENT_ID: ${{ vars.VITE_CLIENT_ID }}
-          VITE_DB_NAME: ${{ vars.VITE_DB_NAME }}
-          VITE_DB_URI: ${{ vars.VITE_DB_URI }}
-          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
         run: |
           set -eu
-          test -n "$VITE_CLIENT_ID" && test -n "$VITE_DB_NAME" && test -n "$VITE_DB_URI" && test -n "$VITE_VAPID_PUBLIC_KEY" || exit 1
           npm ci
           npm run build
           npx playwright install --with-deps chromium
