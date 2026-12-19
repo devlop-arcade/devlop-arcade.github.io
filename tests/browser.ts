@@ -140,8 +140,20 @@ export async function browserCheck(
     await expect(
       b.locator(".friend").filter({ hasText: "Cam" }).getByText("Join"),
     ).toHaveCount(0);
+    await b
+      .locator(".friend")
+      .filter({ hasText: "Cam" })
+      .getByText("Watch")
+      .click();
+    await expect(b.locator("output")).toContainText("Avery · 1");
+    await expect(b.getByText("Wind gear")).toBeHidden();
+    await expect(b.getByText("Wind gear")).toBeDisabled();
+    await a.getByText("Wind gear").click();
+    await expect(b.locator("output")).toContainText("Avery · 2");
     await sibling.close();
     await expect(a.locator("output")).toContainText("Match ended");
+    await expect(a.getByText("Wind gear")).toBeHidden();
+    await b.goto("/friends/");
     await a.goto("/friends/");
     await expect(a.locator("#account")).toContainText("Avery");
     console.log(

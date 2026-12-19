@@ -8,6 +8,7 @@ export function mount(root, arcade) {
   let points = 0;
   const draw = ({ match } = {}) => {
     button.hidden = !!(match?.watching || match?.ended);
+    button.disabled = button.hidden;
     output.textContent = match?.ended
       ? "Match ended"
       : match?.members.length
@@ -19,6 +20,7 @@ export function mount(root, arcade) {
   const stop = arcade?.subscribe(draw);
   if (!arcade) draw();
   button.onclick = () => {
+    if (button.disabled) return;
     points++;
     arcade?.scores.submit(points);
     arcade?.sendFrame([points]);

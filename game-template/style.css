@@ -14,3 +14,6 @@
   margin-bottom: 20px;
   white-space: pre-line;
 }
+.game-template button[hidden] {
+  display: none;
+}
