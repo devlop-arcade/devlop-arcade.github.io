@@ -1,0 +1,56 @@
+name: Approved arcade release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arcade-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hub
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: devlop-arcade/whack-a-mole
+          ref: daa43a5cfb499e8ecf8318bda5f9001e9dc98c4d
+          path: whack-a-mole
+          token: ${{ secrets.GAMES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build approved game into hub
+        working-directory: hub
+        env:
+          VITE_CLIENT_ID: ${{ vars.VITE_CLIENT_ID }}
+          VITE_DB_NAME: ${{ vars.VITE_DB_NAME }}
+          VITE_DB_URI: ${{ vars.VITE_DB_URI }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+        run: |
+          set -eu
+          test -n "$VITE_CLIENT_ID" && test -n "$VITE_DB_NAME" && test -n "$VITE_DB_URI" && test -n "$VITE_VAPID_PUBLIC_KEY" || exit 1
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          npm test
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: hub/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: release
+        uses: actions/deploy-pages@v4

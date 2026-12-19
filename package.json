@@ -1,0 +1,32 @@
+{
+  "name": "devlop-arcade.github.io",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "playwright test",
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "check": "tsc && tsc -p spacetimedb",
+    "test:db": "tsx tests/local.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@fontsource/jersey-10": "^5.3.1",
+    "lucide": "^1.94.0",
+    "oidc-client-ts": "^3.5.0",
+    "spacetimedb": "^2.19.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  },
+  "private": true
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f7f7fc" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Devlop Arcade</title>
+  </head>
+  <body>
+    <header>
+      <button id="menu" aria-label="Menu"><i data-lucide="menu"></i></button
+      ><a href="/" class="brand"
+        ><img width="40" height="40" src="/icon-192.png" alt="" />Devlop
+        Arcade</a
+      >
+      <div id="tools">
+        <button id="account">
+          <i data-lucide="circle-user-round"></i><span>Sign in</span></button
+        ><button id="settings" aria-label="Settings">
+          <i data-lucide="settings"></i>
+        </button>
+      </div>
+    </header>
+    <div id="shade" hidden></div>
+    <aside>
+      <nav>
+        <a href="/"><i data-lucide="house"></i>Home</a
+        ><a href="/games/"><i data-lucide="gamepad-2"></i>Games</a
+        ><a href="/friends/"
+          ><i data-lucide="users"></i>Friends<span id="count"></span
+        ></a>
+      </nav>
+      <button id="install"><i data-lucide="download"></i>Install app</button>
+    </aside>
+    <main>
+      <div id="status" role="status"></div>
+      <article></article>
+    </main>
+    <dialog>
+      <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
+      <section></section>
+      <p role="alert"></p>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
