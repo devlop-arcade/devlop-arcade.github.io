@@ -13,6 +13,16 @@ import {
 export const Activity = __t.object("Activity", {});
 export type Activity = __Infer<typeof Activity>;
 
+export const Adventurers = __t.object("Adventurers", {
+  key: __t.string(),
+  owner: __t.identity(),
+  slot: __t.u32(),
+  data: __t.string(),
+  updated: __t.u64(),
+  wave: __t.u64(),
+});
+export type Adventurers = __Infer<typeof Adventurers>;
+
 export const Delivery = __t.object("Delivery", {
   job: __t.u64(),
   endpoint: __t.string(),
@@ -28,6 +38,30 @@ export const Devices = __t.object("Devices", {
   p256Dh: __t.string(),
 });
 export type Devices = __Infer<typeof Devices>;
+
+export const DungeonState = __t.object("DungeonState", {
+  data: __t.string(),
+});
+export type DungeonState = __Infer<typeof DungeonState>;
+
+export const Explorer = __t.object("Explorer", {
+  seat: __t.u32(),
+  p: __t.u32(),
+  z: __t.u32(),
+  look: __t.u32(),
+  hp: __t.u32(),
+  coat: __t.u32(),
+  blade: __t.u32(),
+  champion: __t.bool(),
+  wave: __t.u64(),
+  mine: __t.bool(),
+  mySlot: __t.u32(),
+  name: __t.string(),
+});
+export type Explorer = __Infer<typeof Explorer>;
+
+export const Explorers = __t.object("Explorers", {});
+export type Explorers = __Infer<typeof Explorers>;
 
 export const Family = __t.object("Family", {
   slot: __t.u32(),
@@ -66,6 +100,9 @@ export const LivePlayer = __t.object("LivePlayer", {
 });
 export type LivePlayer = __Infer<typeof LivePlayer>;
 
+export const MyHeroes = __t.object("MyHeroes", {});
+export type MyHeroes = __Infer<typeof MyHeroes>;
+
 export const MyProfile = __t.object("MyProfile", {
   slot: __t.u32(),
   name: __t.string(),
@@ -98,6 +135,12 @@ export const Player = __t.object("Player", {
 });
 export type Player = __Infer<typeof Player>;
 
+export const PrivateHero = __t.object("PrivateHero", {
+  slot: __t.u32(),
+  data: __t.string(),
+});
+export type PrivateHero = __Infer<typeof PrivateHero>;
+
 export const Profiles = __t.object("Profiles", {
   id: __t.identity(),
   name: __t.string(),
@@ -113,6 +156,15 @@ export const Progress = __t.object("Progress", {
   badges: __t.array(__t.string()),
 });
 export type Progress = __Infer<typeof Progress>;
+
+export const RealmState = __t.object("RealmState", {});
+export type RealmState = __Infer<typeof RealmState>;
+
+export const Realms = __t.object("Realms", {
+  id: __t.u32(),
+  data: __t.string(),
+});
+export type Realms = __Infer<typeof Realms>;
 
 export const Roster = __t.object("Roster", {});
 export type Roster = __Infer<typeof Roster>;

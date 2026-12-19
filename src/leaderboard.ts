@@ -40,6 +40,8 @@ export function leaderboard(
     last = state;
     for (const { b, g } of buttons)
       b.setAttribute("aria-pressed", String(g === selected));
+    parent.querySelector(".labels span:last-child")!.textContent =
+      selected.id === "emberdeep" ? "Renown" : "Score";
     rows.replaceChildren();
     for (const { rank, name, score } of scores) {
       const row = document.createElement("div");

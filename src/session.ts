@@ -216,6 +216,9 @@ export async function init(update: () => void) {
           c.db.leaderboard,
           c.db.activity,
           c.db.frames,
+          c.db.explorers,
+          c.db.myHeroes,
+          c.db.realmState,
         ]) {
           table.onInsert(change);
           table.onDelete(change);
@@ -223,7 +226,7 @@ export async function init(update: () => void) {
         async function beat() {
           try {
             await c.reducers.playAs({ game: joinFailure ? "" : game, slot });
-            if (joining && !joinFailure) {
+            if (joining && !joinFailure && game !== "emberdeep") {
               try {
                 await c.reducers.joinMatch({ room: requested, slot });
               } catch {
@@ -252,11 +255,21 @@ export async function init(update: () => void) {
           .subscribe([
             tables.leaderboard,
             tables.activity,
+            ...(activeGame?.id === "emberdeep"
+              ? [
+                  tables.explorers,
+                  tables.realmState,
+                  ...(signed && !watching ? [tables.myHeroes] : []),
+                ]
+              : []),
             ...(signed
               ? [tables.roster, tables.myProfiles, tables.myProgress]
               : []),
           ]);
-        if (watching || (activeGame && activeGame.maxPlayers > 1)) {
+        if (
+          activeGame?.id !== "emberdeep" &&
+          (watching || (activeGame && activeGame.maxPlayers > 1))
+        ) {
           const query = requested
             ? "SELECT * FROM frames WHERE room = " + requested
             : "SELECT * FROM frames";
@@ -275,4 +288,33 @@ export async function init(update: () => void) {
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });
+}
+
+// Persistent worlds have no host seat. Friends stay in the same world when the first player leaves.
+export function worldState() {
+  if (activeGame?.id !== "emberdeep") return;
+  const publicRows = db && boardReady ? [...db.db.explorers.iter()] : [];
+  const mine =
+    ready && db && !watching
+      ? [...db.db.myHeroes.iter()].find((p) => p.slot === slot)
+      : undefined;
+  const map = boardReady && db ? [...db.db.realmState.iter()][0] : undefined;
+  return {
+    signed,
+    connected: boardReady,
+    focus: requested,
+    watching,
+    hero: mine?.data,
+    realm: map?.data,
+    players: publicRows.map(({ mySlot, mine, wave, ...p }) => ({
+      ...p,
+      self: mine && mySlot === slot,
+      wave: Number(wave / 1000n),
+    })),
+    async act(action: string, target: number) {
+      if (!ready || !me() || !db || watching || game !== "emberdeep")
+        throw Error("Sign in and connect to play.");
+      await db.reducers.venture({ action, target, slot });
+    },
+  };
 }

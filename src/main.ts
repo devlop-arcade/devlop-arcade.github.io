@@ -40,6 +40,7 @@ import {
   watching,
   joining,
   boardReady,
+  worldState,
 } from "./session";
 import { supported, subscription, setNotifications } from "./push";
 const icons = () =>
@@ -248,6 +249,7 @@ let dispose = () => {};
 function snapshot() {
   return {
     match: match(),
+    world: worldState(),
     player: me() ? { name: me()!.name } : null,
     online: ready && navigator.onLine,
     friends: players
@@ -284,7 +286,7 @@ if (path === "/") {
  <section id="rankings"></section><div class="heading"><h2>Your games</h2><a href="/games/">View all ${icon("arrow-right")}</a></div>${grid}`;
 } else if (path === "/games/") article.innerHTML = "<h2>Games</h2>" + grid;
 else if (game) {
-  article.innerHTML = `<a class="back" href="/games/">${icon("chevron-left")} Games</a><div class="game-layout"><div id="board"></div><section id="rankings"></section></div>`;
+  article.innerHTML = `<a class="back" href="/games/">${icon("chevron-left")} Games</a><div class="game-layout" data-game="${game.id}"><div id="board"></div><section id="rankings"></section></div>`;
   window.addEventListener("pagehide", () => dispose(), { once: true });
 } else if (path === "/callback/")
   article.textContent = auth
@@ -354,7 +356,10 @@ function update() {
           row.append(link);
         };
         action("Watch");
-        if (activity.filter((m) => m.room === p.room).length < spec.maxPlayers)
+        if (
+          spec.id === "emberdeep" ||
+          activity.filter((m) => m.room === p.room).length < spec.maxPlayers
+        )
           action("Join");
       }
       article.append(row);

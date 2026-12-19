@@ -25,3 +25,5 @@ Use the shared dark iron background, teal indicators, warm brass actions and the
 Import the SVG utilities from ./kit/pixels.js. sprite, gear, spark, pipe, group, rect and svg work without a canvas. Export trusted static SVG strings from art.js for hero (360 × 132, action on the right), cover (100 × 54) and a unique square icon (40 × 40). Avoid SVG scripts, external dependencies and injected names. Each leaderboard tab uses its game's icon. The hub's brass emblem is rendered to 192 and 512 pixel PNGs by npm run icons.
 
 The hub resolves ./kit/pixels.js to its canonical version and supplies the shared CSS. Standalone games import ./kit/theme.css in index.html. Use `npm run sync:kit -- slug` in the hub to refresh the standalone copy. Review and commit the game separately.
+
+Emberdeep uses [persistent world state](emberdeep.md) instead of temporary match frames. Only its route receives the world capability.

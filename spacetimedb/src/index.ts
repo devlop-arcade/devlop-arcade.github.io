@@ -1,3 +1,4 @@
+import { act, create, near, maxHp, type Hero, type World } from "./ember";
 import {
   schema,
   table,
@@ -82,9 +83,23 @@ const ticks = table(
   {},
   { scheduledId: t.u64().primaryKey().autoInc(), scheduledAt: t.scheduleAt() },
 );
+const adventurers = table(
+  {},
+  {
+    key: t.string().primaryKey(),
+    owner: t.identity().index(),
+    slot: t.u32(),
+    data: t.string(),
+    updated: t.u64(),
+    wave: t.u64(),
+  },
+);
+const realms = table({}, { id: t.u32().primaryKey(), data: t.string() });
 const db = schema(
   {
     profiles,
+    adventurers,
+    realms,
     family,
     selections,
     sessions,
@@ -384,7 +399,12 @@ export const recordProgress = db.reducer(
   (ctx, { game, slot, points, badge }) => {
     const session = current(ctx, slot);
     const spec = catalog.games.find((g) => g.id === game && g.enabled);
-    if (!spec || session.game !== game || points > spec.maxScore)
+    if (
+      game === "emberdeep" ||
+      !spec ||
+      session.game !== game ||
+      points > spec.maxScore
+    )
       throw new SenderError("Invalid game or score");
     if (badge && !/^[a-z0-9-]{1,48}$/.test(badge))
       throw new SenderError("Invalid achievement");
@@ -479,6 +499,8 @@ export const joinMatch = db.reducer(
     if (!leader || leader.game !== player.game)
       throw new SenderError("Wrong game");
     const spec = catalog.games.find((g) => g.id === player.game && g.enabled);
+    if (player.game === "emberdeep")
+      throw new SenderError("Enter the shared world directly");
     if (!spec || spec.maxPlayers < 2)
       throw new SenderError("Single-player game");
     const participants = [host, ...ctx.db.seats.host.filter(room)];
@@ -504,7 +526,12 @@ export const sendFrame = db.reducer(
   (ctx, { slot, values }) => {
     const session = current(ctx, slot);
     const seat = ctx.db.seats.connection.find(session.connection);
-    if (!seat || !session.game || values.length > 64)
+    if (
+      !seat ||
+      !session.game ||
+      session.game === "emberdeep" ||
+      values.length > 64
+    )
       throw new SenderError("Invalid game frame");
     const prior = ctx.db.signals.seat.find(seat.id);
     const now = ctx.timestamp.microsSinceUnixEpoch;
@@ -587,5 +614,164 @@ export const activity = db.view(
       }
     }
     return players;
+  },
+);
+
+// One persistent world, independent of match hosts. Only the server owns inventory and renown.
+export const venture = db.reducer(
+  { slot: t.u32(), action: t.string(), target: t.u32() },
+  (ctx, { slot, action, target }) => {
+    const s = current(ctx, slot),
+      game = "emberdeep";
+    if (
+      s.game !== game ||
+      !allowed.has(game) ||
+      action.length > 12 ||
+      (action !== "aid" && target > 142)
+    )
+      throw new SenderError("Enter Emberdeep first.");
+    const key = ctx.sender.toHexString() + "/" + slot + "/" + game;
+    const old = ctx.db.adventurers.key.find(key);
+    const updated = ctx.timestamp.microsSinceUnixEpoch;
+    if (old && updated - old.updated < 90000n)
+      throw new SenderError("Wait a moment.");
+    if (action === "create") {
+      if (old || target >= 64) throw new SenderError("Invalid character.");
+      ctx.db.adventurers.insert({
+        key,
+        owner: ctx.sender,
+        slot,
+        data: JSON.stringify(create(target)),
+        updated,
+        wave: 0n,
+      });
+      return;
+    }
+    if (!old) throw new SenderError("Create your character.");
+    const realm = ctx.db.realms.id.find(1);
+    const w: World = JSON.parse(realm?.data ?? "{}"),
+      h: Hero = JSON.parse(old.data);
+    const previous = h.renown;
+    if (action === "aid") {
+      const seat = ctx.db.seats.id.find(target);
+      const peer = seat && ctx.db.sessions.connection.find(seat.connection);
+      if (!peer || peer.game !== game)
+        throw new SenderError("Player has left.");
+      const otherSlot =
+        ctx.db.selections.connection.find(peer.connection)?.slot ?? 0;
+      const recipient = ctx.db.adventurers.key.find(
+        peer.id.toHexString() + "/" + otherSlot + "/" + game,
+      );
+      if (!recipient || recipient.key === key)
+        throw new SenderError("Select another player.");
+      const ally: Hero = JSON.parse(recipient.data);
+      if (ally.z !== h.z || !(near(ally.p, h.p) || ally.p === h.p))
+        throw new SenderError("Stand beside your ally.");
+      if (!h.pack.potions || ally.hp >= maxHp(ally))
+        throw new SenderError("You need a tonic and an injured ally.");
+      h.pack.potions--;
+      ally.hp = Math.min(maxHp(ally), ally.hp + 12);
+      h.note = "You healed a nearby adventurer.";
+      ally.note = "An adventurer healed you with a tonic.";
+      ctx.db.adventurers.key.update({
+        ...recipient,
+        data: JSON.stringify(ally),
+      });
+    } else
+      try {
+        act(h, w, Number(updated / 1000n), action, target);
+      } catch (e) {
+        throw new SenderError(e instanceof Error ? e.message : "Invalid move");
+      }
+    ctx.db.adventurers.key.update({
+      ...old,
+      data: JSON.stringify(h),
+      updated,
+      wave: action === "wave" ? updated : old.wave,
+    });
+    const data = JSON.stringify(w);
+    if (realm) {
+      if (realm.data !== data) ctx.db.realms.id.update({ id: 1, data });
+    } else if (data !== "{}") ctx.db.realms.insert({ id: 1, data });
+    if (h.renown !== previous) {
+      const prior = ctx.db.progress.key.find(key);
+      const row = {
+        key,
+        game,
+        owner: ctx.sender,
+        slot,
+        best: h.renown,
+        badges: prior?.badges ?? [],
+      };
+      if (prior) ctx.db.progress.key.update(row);
+      else ctx.db.progress.insert(row);
+    }
+  },
+);
+export const myHeroes = db.view(
+  { public: true },
+  t.array(t.object("PrivateHero", { slot: t.u32(), data: t.string() })),
+  (ctx) =>
+    [...ctx.db.adventurers.owner.filter(ctx.sender)].map(({ slot, data }) => ({
+      slot,
+      data,
+    })),
+);
+export const realmState = db.anonymousView(
+  { public: true },
+  t.array(t.object("DungeonState", { data: t.string() })),
+  (ctx) => [...ctx.db.realms.iter()].map(({ data }) => ({ data })),
+);
+export const explorers = db.view(
+  { public: true },
+  t.array(
+    t.object("Explorer", {
+      seat: t.u32(),
+      p: t.u32(),
+      z: t.u32(),
+      look: t.u32(),
+      hp: t.u32(),
+      coat: t.u32(),
+      blade: t.u32(),
+      champion: t.bool(),
+      wave: t.u64(),
+      mine: t.bool(),
+      mySlot: t.u32(),
+      name: t.string(),
+    }),
+  ),
+  (ctx) => {
+    const result = [];
+    for (const tab of ctx.db.sessions.iter()) {
+      if (tab.game !== "emberdeep") continue;
+      const seat = ctx.db.seats.connection.find(tab.connection);
+      if (!seat) continue;
+      const slot = ctx.db.selections.connection.find(tab.connection)?.slot ?? 0;
+      const hero = ctx.db.adventurers.key.find(
+        tab.id.toHexString() + "/" + slot + "/emberdeep",
+      );
+      if (!hero) continue;
+      const h: Hero = JSON.parse(hero.data),
+        mine = tab.id.isEqual(ctx.sender);
+      const name = slot
+        ? ctx.db.family.slot.find(slot)?.name
+        : ctx.db.profiles.id.find(tab.id)?.name;
+      if (name)
+        result.push({
+          seat: seat.id,
+          p: h.p,
+          z: h.z,
+          look: h.look,
+          hp: h.hp,
+          coat: h.pack.coat,
+          blade: h.pack.blade,
+          champion: h.champion,
+          wave: hero.wave,
+          mine,
+          mySlot: mine ? slot : 0,
+          name,
+        });
+    }
+    return result;
   },
 );

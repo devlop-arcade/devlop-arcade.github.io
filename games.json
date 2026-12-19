@@ -24,6 +24,19 @@
       "offline": true,
       "enabled": true,
       "bundle": "2ebcbc7b358746f0e69c01dbee0bdf147d4f751d4c9e456544d372e874c29ad5"
+    },
+    {
+      "id": "emberdeep",
+      "name": "Emberdeep",
+      "description": "Build a hero. Raid three shared dungeons. Bring the loot home.",
+      "repository": "devlop-arcade/emberdeep",
+      "path": "/emberdeep/",
+      "version": "ea4e6d6eedda2015c230ca03557bb55a1e2bf9f8",
+      "maxPlayers": 8,
+      "maxScore": 4294967295,
+      "offline": false,
+      "enabled": true,
+      "bundle": "7784645a1072102e1b9e830bf3528d4fb7b061a416db7fc7a922a34d0b512418"
     }
   ]
 }

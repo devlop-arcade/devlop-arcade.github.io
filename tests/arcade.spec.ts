@@ -106,3 +106,38 @@ test("Spark Tap direct refresh, touch precision, miss, pause and offline replay"
   await hit();
   await context.close();
 });
+
+test("Emberdeep phone hero creation, practice round, crawl and return", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:4180",
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto("/games/");
+  await page.locator('a[href="/emberdeep/"]').click();
+  await expect(page.locator(".ed")).toBeVisible();
+  await page.getByText("Wolf hood").tap();
+  await expect(
+    page.getByRole("button", { name: "Style Wolf hood" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByText("Try solo").tap();
+  await expect(page.locator(".ed-location")).toContainText("Hearthwick");
+  await expect(page.locator(".labels")).toContainText("Renown");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await page.getByText(/Moss Vault · Easy/).tap();
+  await page.getByText("Enter dungeon").tap();
+  await expect(page.locator(".ed-location")).toContainText("Moss Vault");
+  await page.reload();
+  await expect(page.locator(".ed-location")).toContainText("Moss Vault");
+  await page.getByText(/Find the exit/).tap();
+  await expect(page.locator(".ed-location")).toContainText("Hearthwick");
+  await context.close();
+});

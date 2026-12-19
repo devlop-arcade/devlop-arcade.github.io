@@ -2,6 +2,7 @@
 export type Snapshot = {
   readonly player: { readonly name: string } | null;
   readonly online: boolean;
+  readonly world?: ReturnType<typeof import("./session").worldState>;
   readonly match: ReturnType<typeof import("./session").match>;
   readonly friends: readonly { readonly name: string; readonly game: string }[];
 };

@@ -1,3 +1,4 @@
+import { sharedWorld } from "./ember";
 let database = "arcade-test-" + Date.now();
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -18,6 +19,7 @@ const path = ".local-db";
 mkdirSync(path + "/src", { recursive: true });
 for (const f of ["package.json", "tsconfig.json"])
   copyFileSync("spacetimedb/" + f, path + "/" + f);
+copyFileSync("spacetimedb/src/ember.ts", path + "/src/ember.ts");
 const production = readFileSync("spacetimedb/src/index.ts", "utf8").replace(
   "../../games.json",
   "../games.json",
@@ -66,6 +68,9 @@ const connect = (token: string) =>
             tables.leaderboard,
             tables.activity,
             tables.frames,
+            tables.myHeroes,
+            tables.explorers,
+            tables.realmState,
           ]),
       )
       .build();
@@ -205,6 +210,13 @@ a2.disconnect();
 await wait(() => list(b).some((p) => p.name === "Alice" && !p.game));
 a.disconnect();
 await wait(() => list(b).length === 1);
+await sharedWorld(
+  connect,
+  (await identity()).token,
+  (await identity()).token,
+  w,
+  wait,
+);
 w.disconnect();
 const expiry = (async () => {
   for (let i = 0; i < 96; i++) {

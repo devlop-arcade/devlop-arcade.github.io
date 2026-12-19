@@ -45,16 +45,20 @@ import RenameProfileReducer from "./rename_profile_reducer";
 import SendFrameReducer from "./send_frame_reducer";
 import SetNameReducer from "./set_name_reducer";
 import TestPushReducer from "./test_push_reducer";
+import VentureReducer from "./venture_reducer";
 
 // Import all procedure arg schemas
 
 // Import all table schema definitions
 import ActivityRow from "./activity_table";
+import ExplorersRow from "./explorers_table";
 import FramesRow from "./frames_table";
 import LeaderboardRow from "./leaderboard_table";
+import MyHeroesRow from "./my_heroes_table";
 import MyProfilesRow from "./my_profiles_table";
 import MyProgressRow from "./my_progress_table";
 import OutboxRow from "./outbox_table";
+import RealmStateRow from "./realm_state_table";
 import RosterRow from "./roster_table";
 
 /** Type-only namespace exports for generated type groups. */
@@ -68,6 +72,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, ActivityRow),
+  explorers: __table({
+    name: 'explorers',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, ExplorersRow),
   frames: __table({
     name: 'frames',
     indexes: [
@@ -82,6 +93,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, LeaderboardRow),
+  myHeroes: __table({
+    name: 'my_heroes',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyHeroesRow),
   myProfiles: __table({
     name: 'my_profiles',
     indexes: [
@@ -103,6 +121,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, OutboxRow),
+  realmState: __table({
+    name: 'realm_state',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, RealmStateRow),
   roster: __table({
     name: 'roster',
     indexes: [
@@ -125,6 +150,7 @@ const reducersSchema = __reducers(
   __reducerSchema("send_frame", SendFrameReducer),
   __reducerSchema("set_name", SetNameReducer),
   __reducerSchema("test_push", TestPushReducer),
+  __reducerSchema("venture", VentureReducer),
 );
 
 /** The schema information for all procedures in this module. This is defined the same way as the procedures would have been defined in the server. */

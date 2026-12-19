@@ -59,3 +59,7 @@ Sign a second player in on another device and confirm the game appears in Friend
 ## Add a game
 
 Use `npm run new:game -- your-slug "Your title"`. Follow [the game guide](docs/creating-games.md) to preview, test, publish and pin your game. The two-seat starter is available locally and never appears in the public game grid.
+
+## Persistent worlds
+
+[Emberdeep](docs/emberdeep.md) uses its own server rules for shared dungeons, character saves and renown. Its browser demo uses a separate local save.
