@@ -4,11 +4,11 @@ A same-origin PWA and one independently runnable game. The hub owns login, navig
 
 ## Local run
 
-Use Node 24, npm and Python 3. Keep the two repos beside one another. When starting from the archive, use its included Git bundles to preserve the game commit required by Actions.
+Use Node 24, npm and Python 3. Keep the two repos beside one another.
 
 ```sh
-git clone whack-a-mole.bundle whack-a-mole
-git clone devlop-arcade.github.io.bundle devlop-arcade.github.io
+git clone https://github.com/devlop-arcade/whack-a-mole.git
+git clone https://github.com/devlop-arcade/devlop-arcade.github.io.git
 cd devlop-arcade.github.io
 npm ci
 npm run dev
@@ -34,25 +34,25 @@ npm run test:db
 
 Set CHROMIUM=/usr/bin/chromium for a system installation. The database suite needs ports 3000 and 4190 and takes roughly 90 seconds. Use an isolated development instance. It creates uniquely named test databases. One runs the locked production code. Another replaces the external issuer check in an ignored .local-db copy to accept local identities. Never publish this copy. The browser fixture seeds the OIDC user store, skipping Mail and the provider. It checks two players, two tabs, naming, editing, refresh, current game and logout. SDK tests cover disconnect, idle expiry, permissions and queue visibility. A child process intercepts the Web Push HTTPS request and simulates HTTP 410. No provider or phone is contacted. The static suite runs a timed round, reloads offline and checks mobile navigation and unsolicited permission calls.
 
-## Release checklist
+## Production release
 
-1. Verify org access using the kjhunkler account. Under GitHub organization settings, grant the ChatGPT GitHub app access to the two repos and any relevant existing work, including organization approval or SSO if required. Inspect existing branches before pushing. If absent, create **empty** repos in devlop-arcade after visibility approval. Confirm that the org plan allows Pages with the chosen repo visibility. A private source repo can still have a publicly served site. Confirm separate approval for publishing the game bundle and deploying the database and sender. No workflow runs on push.
-2. In [SpacetimeAuth](https://spacetimedb.com/docs/core-concepts/authentication/spacetimeauth/creating-a-project/) create a project and public browser OIDC client. Enable email magic links, configure outgoing email and restrict login methods to email. Use authorization code and PKCE. Register exactly `https://devlop-arcade.github.io/callback/` including the final slash and allow origin `https://devlop-arcade.github.io`. No client secret in the app. For local testing use a separate development client with the same callback path on the chosen localhost origin. The app requests openid profile email, uses the ID token for the database and retains the OIDC session in same-origin browser storage. Sign-out clears the app session and attempts to unsubscribe this browser. The provider may retain its SSO cookie. Expired sessions require a new login.
-3. Choose a unique Maincloud database name. Run `spacetime login` as the database administrator. Set clientId in spacetimedb/src/config.ts to the public OIDC client ID. Leave owner empty until you have verified the owner's actual identity. Empty identifiers disable the corresponding access. Never grant privileges by name or email.
-4. Provision a dedicated sender identity in a private shell. Keep the token and VAPID private key in the worker's secret store. Use a secure temporary directory outside the checkout and remove these files after import.
+The [hub](https://devlop-arcade.github.io/) and [Whack-a-Mole](https://devlop-arcade.github.io/whack-a-mole/) share one Pages origin. The public game source lives in [devlop-arcade/whack-a-mole](https://github.com/devlop-arcade/whack-a-mole). Clone it and this repo as siblings.
 
-```sh
-umask 077
-secrets=$(mktemp -d)
-curl -fsS -X POST https://maincloud.spacetimedb.com/v1/identity > "$secrets/worker.json"
-node --input-type=module -e "import {generateVAPIDKeys} from 'web-push';console.log(JSON.stringify(generateVAPIDKeys()))" > "$secrets/vapid.json" # run inside sender/
-```
+Select **Approved arcade release** in GitHub Actions and dispatch on main. The workflow checks out the game at its reviewed commit, builds the hub, tests the static files and uploads only hub/dist to Pages. Pushing a change alone does not publish it. The Pages source must be GitHub Actions. Keep .env.production limited to browser-visible configuration. For a private game checkout, set GAMES_READ_TOKEN using a fine-grained read-only Actions secret for that game.
 
-5. Put the worker JSON's identity (hex only) in the server config as worker. From the hub run `spacetime publish --server maincloud -p spacetimedb YOUR_DATABASE_NAME` after deployment approval. Review prompts. After schema changes run `spacetime generate --lang typescript -o src/bindings -y` and check in bindings. Only public identifiers belong in config. Tables are private. The sender can see pending test deliveries, and only for the configured owner. Connections heartbeat every 25 seconds, expire after 75 seconds with a 15-second sweep, and disappear on disconnect. A game tab takes priority over a lobby tab.
-6. Run one Node 24 background worker from a checkout of the hub on a private service with outbound HTTPS and WebSockets. Install with `npm ci && npm ci --prefix sender`, run `npm start --prefix sender`, and enable restart on failure. Supply DB_URI=https://maincloud.spacetimedb.com, DB_NAME, WORKER_TOKEN from worker.json, VAPID_CONTACT (mailto address), VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY from vapid.json. No public HTTP port. SpacetimeDB procedures support HTTP and environment secrets, but the chosen web-push implementation imports node:https and Node cryptography unavailable in the TypeScript module runtime. The worker handles encryption, signing and delivery. Only Apple, FCM, Mozilla and selected Windows push hosts are allowed. Pending jobs expire after five minutes. Failed tests can be retried manually. HTTP 404/410 removes stale subscriptions. Monitor worker logs without logging tokens, endpoints or keys.
-7. Add hub Actions **variables** VITE_CLIENT_ID, VITE_DB_URI=https://maincloud.spacetimedb.com, VITE_DB_NAME and VITE_VAPID_PUBLIC_KEY. For a private game add the Actions **secret** GAMES_READ_TOKEN with Contents read only on the approved game repo. Never put secrets in VITE_ values. To test locally put the four public settings in .env.local. Build and inspect dist. Protect main and the github-pages environment with review where supported.
-8. After approvals, set the two origin remotes to https://github.com/devlop-arcade/whack-a-mole.git and https://github.com/devlop-arcade/devlop-arcade.github.io.git using `git remote set-url origin URL` in each clone. For empty repos push the game's main first, then the hub's main with `git push -u origin main`. Preserve existing work through reviewed branches if repos already exist. Choose GitHub Actions in Pages settings. Run **Approved arcade release** manually on main. Only hub/dist is published.
-9. Sign in with the approved owner's SpacetimeAuth account, save a display name, then copy **Account → My database identity**. Verify the account independently. Set owner to that hex identity in the server config, commit the config change privately and republish the same database without resetting data. Reload. Settings should now offer a test to that owner's subscribed devices. GitHub ownership alone does not establish SpacetimeDB identity.
+### Login and database
+
+The [Maincloud database](https://spacetimedb.com/devlop-arcade) uses SpacetimeAuth with email login enabled, anonymous login disabled, a public web client, authorization code with PKCE and exactly one callback at https://devlop-arcade.github.io/callback/. The OIDC session is kept in same-origin browser storage. Logout clears the local session and attempts to unsubscribe the current device. The identity provider may retain an SSO cookie. Expired sessions require another sign-in.
+
+Use the SpacetimeDB 2.19.0 CLI. After reviewing changes, run `spacetime publish --server maincloud -p spacetimedb devlop-arcade --delete-data=never`. After schema changes run `spacetime generate --lang typescript -o src/bindings -y` and check in the bindings. Tables are private. Connections heartbeat every 25 seconds and expire after 75 seconds with a 15-second sweep. Disconnects remove the tab immediately. A game tab takes priority over a lobby tab.
+
+### Push sender
+
+Cloudflare Worker devlop-arcade-push runs on a one-minute cron schedule with no public endpoint. It polls the sender-only outbox via Maincloud SQL, encrypts and signs with @block65/webcrypto-web-push, then completes the job via the finish reducer. Only the verified owner's test is supported. No activity alerts. HTTP 404 and 410 remove stale subscriptions. Transient failures can retry until the five-minute queue expiry. A successful HTTP response alone does not prove device receipt.
+
+Rebuild from sender/ with `npm ci && npm test && npm run build`. Upload dist/worker.mjs as the scheduled module, preserving secret bindings WORKER_TOKEN and VAPID_PRIVATE_KEY and the public binding VAPID_PUBLIC_KEY. The worker token must match the dedicated sender identity in the database module. Do not use a database administrator token. Rotate the VAPID key pair together and renew subscriptions after a key rotation. The standalone Node sender is an alternative development implementation for a separate local database. Never run both against production.
+
+Keep all session tokens, signing keys and subscription data out of Git, build output and URLs. The owner is designated by verified database identity. An empty owner disables sending. Never infer ownership from the display name or sign-up order.
 
 ### Physical iPhone acceptance gate
 
