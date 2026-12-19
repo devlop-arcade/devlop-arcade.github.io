@@ -1,0 +1,16 @@
+{
+  "games": [
+    {
+      "id": "whack-a-mole",
+      "name": "Whack-a-Mole",
+      "description": "30 seconds. How many can you hit?",
+      "repository": "devlop-arcade/whack-a-mole",
+      "path": "/whack-a-mole/",
+      "version": "5a5e49ba2cab443fc1a0558c3c2f9527c6b27111",
+      "maxPlayers": 1,
+      "maxScore": 315,
+      "offline": true,
+      "enabled": true
+    }
+  ]
+}

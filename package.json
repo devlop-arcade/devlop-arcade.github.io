@@ -8,7 +8,14 @@
     "dev": "vite",
     "preview": "vite preview",
     "check": "tsc && tsc -p spacetimedb",
-    "test:db": "tsx tests/local.ts"
+    "test:db": "tsx tests/local.ts",
+    "setup": "node scripts/workspace.mjs setup",
+    "new:game": "node scripts/workspace.mjs new",
+    "pin": "node scripts/workspace.mjs pin",
+    "test:tools": "node --import tsx --test scripts/*.test.mjs",
+    "verify": "npm run test:tools && npm run check && npm test --prefix sender && npm run build && npm test",
+    "sync:kit": "node scripts/workspace.mjs sync",
+    "icons": "node scripts/icons.mjs"
   },
   "keywords": [],
   "author": "",

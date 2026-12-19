@@ -6,15 +6,27 @@
 import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
+import AddProfileReducer from "../add_profile_reducer";
 import DeviceReducer from "../device_reducer";
 import FinishReducer from "../finish_reducer";
 import HeartbeatReducer from "../heartbeat_reducer";
+import JoinMatchReducer from "../join_match_reducer";
+import PlayAsReducer from "../play_as_reducer";
+import RecordProgressReducer from "../record_progress_reducer";
+import RenameProfileReducer from "../rename_profile_reducer";
+import SendFrameReducer from "../send_frame_reducer";
 import SetNameReducer from "../set_name_reducer";
 import TestPushReducer from "../test_push_reducer";
 
+export type AddProfileParams = __Infer<typeof AddProfileReducer>;
 export type DeviceParams = __Infer<typeof DeviceReducer>;
 export type FinishParams = __Infer<typeof FinishReducer>;
 export type HeartbeatParams = __Infer<typeof HeartbeatReducer>;
+export type JoinMatchParams = __Infer<typeof JoinMatchReducer>;
+export type PlayAsParams = __Infer<typeof PlayAsReducer>;
+export type RecordProgressParams = __Infer<typeof RecordProgressReducer>;
+export type RenameProfileParams = __Infer<typeof RenameProfileReducer>;
+export type SendFrameParams = __Infer<typeof SendFrameReducer>;
 export type SetNameParams = __Infer<typeof SetNameReducer>;
 export type TestPushParams = __Infer<typeof TestPushReducer>;
 

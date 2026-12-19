@@ -10,6 +10,9 @@ import {
   type Infer as __Infer,
 } from "spacetimedb";
 
+export const Activity = __t.object("Activity", {});
+export type Activity = __Infer<typeof Activity>;
+
 export const Delivery = __t.object("Delivery", {
   job: __t.u64(),
   endpoint: __t.string(),
@@ -26,6 +29,23 @@ export const Devices = __t.object("Devices", {
 });
 export type Devices = __Infer<typeof Devices>;
 
+export const Family = __t.object("Family", {
+  slot: __t.u32(),
+  owner: __t.identity(),
+  name: __t.string(),
+});
+export type Family = __Infer<typeof Family>;
+
+export const Frames = __t.object("Frames", {});
+export type Frames = __Infer<typeof Frames>;
+
+export const GameFrame = __t.object("GameFrame", {
+  room: __t.u32(),
+  seat: __t.u32(),
+  values: __t.array(__t.u32()),
+});
+export type GameFrame = __Infer<typeof GameFrame>;
+
 export const Jobs = __t.object("Jobs", {
   job: __t.u64(),
   endpoint: __t.string(),
@@ -33,8 +53,42 @@ export const Jobs = __t.object("Jobs", {
 });
 export type Jobs = __Infer<typeof Jobs>;
 
+export const Leaderboard = __t.object("Leaderboard", {});
+export type Leaderboard = __Infer<typeof Leaderboard>;
+
+export const LivePlayer = __t.object("LivePlayer", {
+  name: __t.string(),
+  game: __t.string(),
+  room: __t.u32(),
+  seat: __t.u32(),
+  mine: __t.bool(),
+  mySlot: __t.u32(),
+});
+export type LivePlayer = __Infer<typeof LivePlayer>;
+
+export const MyProfile = __t.object("MyProfile", {
+  slot: __t.u32(),
+  name: __t.string(),
+  canTest: __t.bool(),
+});
+export type MyProfile = __Infer<typeof MyProfile>;
+
+export const MyProfiles = __t.object("MyProfiles", {});
+export type MyProfiles = __Infer<typeof MyProfiles>;
+
+export const MyProgress = __t.object("MyProgress", {});
+export type MyProgress = __Infer<typeof MyProgress>;
+
 export const Outbox = __t.object("Outbox", {});
 export type Outbox = __Infer<typeof Outbox>;
+
+export const PersonalBest = __t.object("PersonalBest", {
+  game: __t.string(),
+  slot: __t.u32(),
+  best: __t.u32(),
+  badges: __t.array(__t.string()),
+});
+export type PersonalBest = __Infer<typeof PersonalBest>;
 
 export const Player = __t.object("Player", {
   name: __t.string(),
@@ -50,8 +104,31 @@ export const Profiles = __t.object("Profiles", {
 });
 export type Profiles = __Infer<typeof Profiles>;
 
+export const Progress = __t.object("Progress", {
+  key: __t.string(),
+  owner: __t.identity(),
+  slot: __t.u32(),
+  game: __t.string(),
+  best: __t.u32(),
+  badges: __t.array(__t.string()),
+});
+export type Progress = __Infer<typeof Progress>;
+
 export const Roster = __t.object("Roster", {});
 export type Roster = __Infer<typeof Roster>;
+
+export const Seats = __t.object("Seats", {
+  id: __t.u32(),
+  connection: __t.connectionId(),
+  host: __t.u32(),
+});
+export type Seats = __Infer<typeof Seats>;
+
+export const Selections = __t.object("Selections", {
+  connection: __t.connectionId(),
+  slot: __t.u32(),
+});
+export type Selections = __Infer<typeof Selections>;
 
 export const Sessions = __t.object("Sessions", {
   connection: __t.connectionId(),
@@ -60,6 +137,22 @@ export const Sessions = __t.object("Sessions", {
   seen: __t.u64(),
 });
 export type Sessions = __Infer<typeof Sessions>;
+
+export const Signals = __t.object("Signals", {
+  seat: __t.u32(),
+  room: __t.u32(),
+  values: __t.array(__t.u32()),
+  sent: __t.u64(),
+});
+export type Signals = __Infer<typeof Signals>;
+
+export const Standing = __t.object("Standing", {
+  game: __t.string(),
+  rank: __t.u32(),
+  name: __t.string(),
+  score: __t.u32(),
+});
+export type Standing = __Infer<typeof Standing>;
 
 export const Ticks = __t.object("Ticks", {
   scheduledId: __t.u64(),

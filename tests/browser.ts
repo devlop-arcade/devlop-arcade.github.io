@@ -10,6 +10,20 @@ export async function browserCheck(
     "http://127.0.0.1:" + (process.env.TEST_DB_PORT || "3000");
   process.env.VITE_DB_NAME = database;
   const server = await createServer({
+    // Serve the two-seat starter only on this loopback test server.
+    plugins: [
+      {
+        name: "two-seat-fixture",
+        transform(src, id) {
+          if (id !== "\0virtual:games") return;
+          return (
+            "import * as starter from '/game-template/art.js';\n" +
+            src.replace("export default [", "const registered=[") +
+            "\nexport default [...registered,{...starter,id:'multiplayer-test',name:'Gear Test',version:'test',path:'/multiplayer-test/',maxPlayers:2,offline:false,load:()=>import('/game-template/game.js')}]"
+          );
+        },
+      },
+    ],
     server: { host: "127.0.0.1", port: 4190, strictPort: true },
   });
   await server.listen();
@@ -31,7 +45,7 @@ export async function browserCheck(
                   value: JSON.stringify({
                     id_token: token,
                     expires_at: Date.now() / 1000 + 3600,
-                    profile: {},
+                    profile: { sub: name },
                   }),
                 },
               ],
@@ -59,7 +73,23 @@ export async function browserCheck(
     await expect(
       b.locator(".friend").filter({ hasNotText: "Bob" }),
     ).toContainText("Whack-a-Mole");
+    const guest = await browser.newPage({
+      baseURL: "http://127.0.0.1:4190",
+      viewport: { width: 390, height: 844 },
+    });
+    await guest.goto("/friends/");
+    const host = guest.locator(".friend").filter({ hasText: "Apple" });
+    await expect(host.getByText("Join")).toHaveCount(0);
+    await host.getByText("Watch").click();
+    await expect(guest.getByText("Watching Apple")).toBeVisible();
+    await tab.getByText("Start game").click();
+    await tab.locator(".up").click();
+    await expect(guest.locator(".stats b").first()).toHaveText("1");
+    await expect(guest.locator(".holes button").first()).toBeDisabled();
     await tab.close();
+    await expect(guest.getByText("Game closed")).toBeVisible();
+    await guest.close();
+    console.log("Live guest watch, touch score and host disconnect passed");
     await expect(
       b.locator(".friend").filter({ hasNotText: "Bob" }),
     ).toContainText("In the lobby");
@@ -69,6 +99,58 @@ export async function browserCheck(
     await expect(
       b.locator(".friend").filter({ hasNotText: "Bob" }),
     ).toContainText("Apricot");
+    await a.setViewportSize({ width: 390, height: 844 });
+    await a.locator("#account").click();
+    for (const name of ["Avery", "Cam"]) {
+      await a.locator("#add").click();
+      await a.getByLabel("Display name").fill(name);
+      await a.getByText("Create profile").click();
+      await expect(
+        a.locator(".profile").filter({ hasText: name }),
+      ).toBeVisible();
+    }
+    await a.locator(".profile").filter({ hasText: "Avery" }).click();
+    await expect(a.locator("#account")).toContainText("Avery");
+    await a.reload();
+    await expect(a.locator("#account")).toContainText("Avery");
+    await expect(b.locator(".friend").filter({ hasText: "Avery" })).toHaveCount(
+      1,
+    );
+    const sibling = await a.context().newPage();
+    await sibling.goto("/friends/");
+    await expect(sibling.locator("#account")).toContainText("Avery");
+    await sibling.locator("#account").click();
+    await sibling.locator(".profile").filter({ hasText: "Cam" }).click();
+    await expect(sibling.locator("#account")).toContainText("Cam");
+    await expect(a.locator("#account")).toContainText("Avery");
+    await expect(b.locator(".friend").filter({ hasText: "Cam" })).toHaveCount(
+      1,
+    );
+    await sibling.goto("/multiplayer-test/");
+    await expect(sibling.locator("output")).toContainText("Cam");
+    await a
+      .locator(".friend")
+      .filter({ hasText: "Cam" })
+      .getByText("Join")
+      .click();
+    await expect(a.locator("output")).toContainText("Avery");
+    await a.getByText("Wind gear").click();
+    await expect(sibling.locator("output")).toContainText("Avery · 1");
+    await expect(sibling.locator(".standing")).toContainText("Avery");
+    await expect(
+      b.locator(".friend").filter({ hasText: "Cam" }).getByText("Join"),
+    ).toHaveCount(0);
+    await sibling.close();
+    await expect(a.locator("output")).toContainText("Match ended");
+    await a.goto("/friends/");
+    await expect(a.locator("#account")).toContainText("Avery");
+    console.log(
+      "Starter join through Friends, live seat updates, scoring and teardown passed",
+    );
+    await expect(b.locator(".friend").filter({ hasText: "Cam" })).toHaveCount(
+      0,
+    );
+    console.log("Family profile creation, reload and independent tabs passed");
     await a.locator("#account").click();
     await a.getByText("Sign out").click();
     await expect(

@@ -1,0 +1,77 @@
+@font-face {
+  font-family: "Jersey 10";
+  src: url("./jersey.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --ink: #0e1018;
+  --plate: #1a1e28;
+  --metal: #282d39;
+  --edge: #524135;
+  --rim: #95633e;
+  --gold: #ffc371;
+  --copper: #e79250;
+  --cream: #ffeaca;
+  --text: #e8dfd2;
+  --muted: #b6adac;
+  --aqua: #69e1d2;
+  --display: "Jersey 10", monospace;
+  --panel-shadow: inset 0 2px #ffffff0a, inset 0 -3px #080a1180, 0 4px #07090f;
+  background: var(--ink);
+  color: var(--text);
+}
+.arc-panel {
+  background: linear-gradient(145deg, #272b36, #171b24);
+  border: 2px solid var(--rim);
+  border-radius: 8px;
+  box-shadow: var(--panel-shadow);
+  color: var(--text);
+}
+.arc-title {
+  font: 400 42px/1 var(--display);
+  color: var(--cream);
+  text-shadow: 0 3px #582e25;
+}
+.arc-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: #281719;
+  font: 400 27px/1 var(--display);
+  border: 2px solid #ffd285;
+  background: linear-gradient(#ffca75 0 48%, #f8ac56 48% 100%);
+  box-shadow:
+    inset 0 2px #ffecab,
+    0 4px #a5522b,
+    0 6px #130f18;
+  border-radius: 5px;
+  padding: 10px 23px;
+}
+.arc-cta:hover {
+  filter: brightness(1.12);
+  color: #1e1217;
+}
+.arc-cta:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px #a5522b;
+}
+.arc-display {
+  background: #10171d;
+  box-shadow: inset 0 2px #090c11;
+  border: 1px solid #414451;
+  color: var(--aqua);
+  font: 400 23px/1 var(--display);
+  border-radius: 5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition: none !important;
+  }
+}

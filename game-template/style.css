@@ -1,0 +1,16 @@
+.game-template {
+  max-width: 480px;
+  text-align: center;
+  padding: 32px;
+  margin: auto;
+  font-family: system-ui;
+}
+.game-template svg {
+  width: 90px;
+}
+.game-template output {
+  display: block;
+  padding: 16px;
+  margin-bottom: 20px;
+  white-space: pre-line;
+}

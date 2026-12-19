@@ -34,15 +34,26 @@ import {
 } from "spacetimedb";
 
 // Import all reducer arg schemas
+import AddProfileReducer from "./add_profile_reducer";
 import DeviceReducer from "./device_reducer";
 import FinishReducer from "./finish_reducer";
 import HeartbeatReducer from "./heartbeat_reducer";
+import JoinMatchReducer from "./join_match_reducer";
+import PlayAsReducer from "./play_as_reducer";
+import RecordProgressReducer from "./record_progress_reducer";
+import RenameProfileReducer from "./rename_profile_reducer";
+import SendFrameReducer from "./send_frame_reducer";
 import SetNameReducer from "./set_name_reducer";
 import TestPushReducer from "./test_push_reducer";
 
 // Import all procedure arg schemas
 
 // Import all table schema definitions
+import ActivityRow from "./activity_table";
+import FramesRow from "./frames_table";
+import LeaderboardRow from "./leaderboard_table";
+import MyProfilesRow from "./my_profiles_table";
+import MyProgressRow from "./my_progress_table";
 import OutboxRow from "./outbox_table";
 import RosterRow from "./roster_table";
 
@@ -50,6 +61,41 @@ import RosterRow from "./roster_table";
 
 /** The schema information for all tables in this module. This is defined the same was as the tables would have been defined in the server. */
 const tablesSchema = __schema({
+  activity: __table({
+    name: 'activity',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, ActivityRow),
+  frames: __table({
+    name: 'frames',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, FramesRow),
+  leaderboard: __table({
+    name: 'leaderboard',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, LeaderboardRow),
+  myProfiles: __table({
+    name: 'my_profiles',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyProfilesRow),
+  myProgress: __table({
+    name: 'my_progress',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyProgressRow),
   outbox: __table({
     name: 'outbox',
     indexes: [
@@ -68,9 +114,15 @@ const tablesSchema = __schema({
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
+  __reducerSchema("add_profile", AddProfileReducer),
   __reducerSchema("device", DeviceReducer),
   __reducerSchema("finish", FinishReducer),
   __reducerSchema("heartbeat", HeartbeatReducer),
+  __reducerSchema("join_match", JoinMatchReducer),
+  __reducerSchema("play_as", PlayAsReducer),
+  __reducerSchema("record_progress", RecordProgressReducer),
+  __reducerSchema("rename_profile", RenameProfileReducer),
+  __reducerSchema("send_frame", SendFrameReducer),
   __reducerSchema("set_name", SetNameReducer),
   __reducerSchema("test_push", TestPushReducer),
 );

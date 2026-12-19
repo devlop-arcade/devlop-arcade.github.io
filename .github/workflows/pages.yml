@@ -1,43 +1,42 @@
 name: Approved arcade release
 on:
   workflow_dispatch:
+  pull_request:
 permissions:
   contents: read
 concurrency:
-  group: arcade-pages
+  group: arcade-pages-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           path: hub
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: devlop-arcade/whack-a-mole
-          ref: daa43a5cfb499e8ecf8318bda5f9001e9dc98c4d
-          path: whack-a-mole
-          token: ${{ secrets.GAMES_READ_TOKEN || github.token }}
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build approved game into hub
+      - name: Check out registry pins and install dependencies
+        working-directory: hub
+        env:
+          GAMES_READ_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.GAMES_READ_TOKEN || '' }}
+        run: npm run setup -- --ci
+      - name: Verify hub and approved games
         working-directory: hub
         run: |
           set -eu
-          npm ci
-          npm run build
           npx playwright install --with-deps chromium
-          npm test
+          npm run verify
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch'
         with:
           path: hub/dist
   deploy:
     needs: build
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

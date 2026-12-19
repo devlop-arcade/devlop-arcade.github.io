@@ -1,6 +1,13 @@
 import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 import { DbConnection, tables } from "./bindings";
-import type { Player } from "./bindings/types";
+import games from "virtual:games";
+import type {
+  Player,
+  MyProfile,
+  Standing,
+  GameFrame,
+  LivePlayer,
+} from "./bindings/types";
 const { VITE_CLIENT_ID, VITE_DB_URI, VITE_DB_NAME } = import.meta.env;
 export const auth =
   VITE_CLIENT_ID && VITE_DB_URI && VITE_DB_NAME
@@ -21,15 +28,99 @@ export let db: DbConnection | undefined,
   signed = false,
   problem = "",
   ready = false;
-export const me = () => players.find((p) => p.me);
+export let profiles: MyProfile[] = [],
+  slot = 0,
+  standings: Standing[] = [],
+  boardReady = false;
+export let activity: LivePlayer[] = [],
+  frames: GameFrame[] = [];
 const path = location.pathname;
-const game = path === "/whack-a-mole/" ? "whack-a-mole" : "";
-const safeReturn = (s: unknown) =>
-  typeof s === "string" &&
-  ["/", "/games/", "/friends/", "/whack-a-mole/"].includes(s)
-    ? s
-    : "/";
+const activeGame = games.find((g) => g.path === path);
+const intent = activeGame && location.hash.match(/^#(watch|join)\/(\d{1,10})$/);
+export const watching = intent?.[1] === "watch";
+export const joining = intent?.[1] === "join";
+const requested = Number(intent?.[2]) || 0;
+const game = activeGame?.version && !watching ? activeGame.id : "";
+let loginKey = "",
+  report = () => {},
+  joinFailure = "";
+export const me = () => profiles.find((p) => p.slot === slot);
+export const progressScope = () => (loginKey ? loginKey + ":" + slot : "guest");
+export const progress = {
+  read: () =>
+    db &&
+    [...db.db.myProgress.iter()].find(
+      (p) => p.slot === slot && p.game === game,
+    ),
+  record: (points: number, badge: string) => {
+    if (!game || !ready || !me() || !db || joinFailure) return;
+    db.reducers.recordProgress({ slot, game, points, badge }).catch(() => {
+      problem = "Saved on this device. Online score could not sync.";
+      report();
+    });
+  },
+};
+export function match() {
+  const own = activity.find(
+    (p) =>
+      p.mine &&
+      p.mySlot === slot &&
+      p.game === activeGame?.id &&
+      (!requested || requested === p.room),
+  );
+  const room = requested || own?.room;
+  const members = activity
+    .filter((p) => p.room === room && p.game === activeGame?.id)
+    .map((p) => ({
+      seat: p.seat,
+      name: p.name,
+      host: p.seat === room,
+      values: frames.find((f) => f.seat === p.seat)?.values ?? [],
+    }));
+  return {
+    watching,
+    seat: watching ? 0 : (own?.seat ?? 0),
+    members,
+    ended: !!intent && boardReady && (!members.length || !!joinFailure),
+  };
+}
+let lastSent = 0,
+  pending: number | undefined;
+export function sendFrame(values: number[]) {
+  if (!db || watching || !game || !ready || !me() || joinFailure) return;
+  clearTimeout(pending);
+  const send = () => {
+    lastSent = Date.now();
+    db?.reducers.sendFrame({ slot, values }).catch(() => {
+      problem = "Live updates interrupted.";
+      report();
+    });
+  };
+  const delay = 95 - (Date.now() - lastSent);
+  if (delay <= 0) send();
+  else pending = window.setTimeout(send, delay);
+}
+export async function switchProfile(next: number) {
+  if (!db || !ready || !profiles.some((p) => p.slot === next))
+    throw Error("Profile unavailable");
+  await db.reducers.playAs({ game: "", slot: next });
+  sessionStorage.setItem(loginKey, String(next));
+  localStorage.setItem(loginKey, String(next));
+  location.reload();
+}
+const safeReturn = (s: unknown) => {
+  if (typeof s !== "string") return "/";
+  const [base, hash] = s.split("#");
+  if (
+    !["/", "/games/", "/friends/", ...games.map((g) => g.path)].includes(base)
+  )
+    return "/";
+  return hash && /^(join|watch)\/\d{1,10}$/.test(hash)
+    ? base + "#" + hash
+    : base;
+};
 export async function init(update: () => void) {
+  report = update;
   if (!auth) return;
   if (path === "/callback/") {
     const url = location.href;
@@ -48,25 +139,39 @@ export async function init(update: () => void) {
   window.addEventListener("storage", (e) => {
     if (e.key?.startsWith("oidc.user:")) location.reload();
   });
-  if (!user?.id_token || user.expired) return;
-  signed = true;
+  signed = !!user?.id_token && !user.expired;
+  if (signed && user) {
+    loginKey = "arcade.profile." + VITE_CLIENT_ID + "." + user.profile.sub;
+    slot = Number(
+      sessionStorage.getItem(loginKey) ?? localStorage.getItem(loginKey) ?? 0,
+    );
+    if (!Number.isSafeInteger(slot) || slot < 0 || slot > 4294967295) slot = 0;
+    sessionStorage.setItem(loginKey, String(slot));
+  }
   update();
-  const token = user.id_token;
-  let timer: number | undefined, retry: number | undefined;
+  let timer: number | undefined,
+    retry: number | undefined,
+    leaving = false;
   function lost() {
     clearInterval(timer);
     clearTimeout(retry);
-    ready = false;
+    ready = boardReady = false;
+    profiles = [];
     players = [];
+    activity = [];
+    standings = [];
+    frames = [];
     db = undefined;
-    problem = "Friends disconnected. Trying again…";
-    update();
-    retry = window.setTimeout(connect, 6000);
+    if (!leaving) {
+      problem = "Live connection interrupted. Reconnecting…";
+      update();
+      retry = window.setTimeout(connect, 6000);
+    }
   }
   function connect() {
-    if (user?.expired) {
-      problem = "Session expired. Sign in again.";
+    if (signed && user?.expired) {
       signed = false;
+      problem = "Session expired. Sign in again.";
       update();
       return;
     }
@@ -77,39 +182,96 @@ export async function init(update: () => void) {
     DbConnection.builder()
       .withUri(VITE_DB_URI)
       .withDatabaseName(VITE_DB_NAME)
-      .withToken(token)
+      .withToken(signed ? user?.id_token : undefined)
       .onConnectError(lost)
       .onDisconnect(lost)
       .onConnect((c) => {
         db = c;
         problem = "";
-        const beat = () =>
-          c.reducers.heartbeat({ game }).catch(() => c.disconnect());
         const sync = () => {
-          if (ready) {
-            players = [...c.db.roster.iter()];
-            update();
+          if (!boardReady) return;
+          players = [...c.db.roster.iter()];
+          profiles = [...c.db.myProfiles.iter()].sort(
+            (a, b) => a.slot - b.slot,
+          );
+          standings = [...c.db.leaderboard.iter()];
+          activity = [...c.db.activity.iter()];
+          frames = [...c.db.frames.iter()];
+          update();
+        };
+        let queued = false;
+        const change = () => {
+          if (!queued) {
+            queued = true;
+            queueMicrotask(() => {
+              queued = false;
+              sync();
+            });
           }
         };
-        c.db.roster.onInsert(() => queueMicrotask(sync));
-        c.db.roster.onDelete(() => queueMicrotask(sync));
+        for (const table of [
+          c.db.roster,
+          c.db.myProfiles,
+          c.db.myProgress,
+          c.db.leaderboard,
+          c.db.activity,
+          c.db.frames,
+        ]) {
+          table.onInsert(change);
+          table.onDelete(change);
+        }
+        async function beat() {
+          try {
+            await c.reducers.playAs({ game: joinFailure ? "" : game, slot });
+            if (joining && !joinFailure) {
+              try {
+                await c.reducers.joinMatch({ room: requested, slot });
+              } catch {
+                joinFailure = problem = "This match is full or has ended.";
+                await c.reducers.playAs({ game: "", slot });
+              }
+            }
+          } catch (error) {
+            if (slot && String(error).includes("Unknown profile")) {
+              sessionStorage.removeItem(loginKey);
+              localStorage.removeItem(loginKey);
+              location.reload();
+            } else c.disconnect();
+          }
+        }
         c.subscriptionBuilder()
           .onError(() => c.disconnect())
-          .onApplied(() => {
-            beat().then(() => {
-              if (c.isActive) {
-                ready = true;
-                sync();
-                timer = window.setInterval(beat, 25000);
-              }
-            });
+          .onApplied(async () => {
+            if (signed) await beat();
+            if (!c.isActive) return;
+            ready = signed;
+            boardReady = true;
+            sync();
+            if (signed) timer = window.setInterval(beat, 25000);
           })
-          .subscribe(tables.roster);
+          .subscribe([
+            tables.leaderboard,
+            tables.activity,
+            ...(signed
+              ? [tables.roster, tables.myProfiles, tables.myProgress]
+              : []),
+          ]);
+        if (watching || (activeGame && activeGame.maxPlayers > 1)) {
+          const query = requested
+            ? "SELECT * FROM frames WHERE room = " + requested
+            : "SELECT * FROM frames";
+          c.subscriptionBuilder().subscribe(query);
+        }
       })
       .build();
   }
   connect();
-  window.addEventListener("pagehide", () => db?.disconnect());
+  window.addEventListener("pagehide", () => {
+    leaving = true;
+    clearInterval(timer);
+    clearTimeout(retry);
+    db?.disconnect();
+  });
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });

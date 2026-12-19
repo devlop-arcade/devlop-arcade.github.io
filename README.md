@@ -1,31 +1,27 @@
 # Devlop Arcade
 
-A same-origin PWA and one independently runnable game. The hub owns login, navigation, installation, presence and notifications. Whack-a-Mole runs in guest mode without an account. Scores and sound preferences are local to a browser.
+A same-origin PWA and one independently runnable game. The hub owns login, navigation, installation, presence and notifications. Whack-a-Mole runs in guest mode without an account. Signed-in players can switch family profiles from Account. Nicknames, live games and top scores are public. Use nicknames without personal details. Guests can watch from Friends and play with local progress.
+
+[Agent instructions](AGENTS.md) · [Architecture](docs/architecture.md) · [Create a game](docs/creating-games.md) · [Shared SDK and pixel kit](docs/sdk.md) · [Releases](docs/deployment.md)
 
 ## Local run
 
 Use Node 24, npm and Python 3. Keep the two repos beside one another.
 
 ```sh
-git clone https://github.com/devlop-arcade/whack-a-mole.git
 git clone https://github.com/devlop-arcade/devlop-arcade.github.io.git
 cd devlop-arcade.github.io
-npm ci
+npm run setup
 npm run dev
 ```
 
-In this workspace the clones already exist. To run the standalone game, run `npm ci && npm run dev` inside whack-a-mole. To exercise installation and offline support, use `npm run build && npm run preview` in the hub. Vite development mode skips service worker registration. The production build writes physical index files for /, /games/, /friends/, /callback/ and /whack-a-mole/. Serve dist at the origin root.
+Setup clones missing pinned games beside the hub. To run the standalone game, run `npm ci && npm run dev` inside whack-a-mole. To exercise installation and offline support, use `npm run build && npm run preview` in the hub. Vite development mode skips service worker registration. The production build writes physical index files for /, /games/, /friends/, /callback/ and /whack-a-mole/. Serve dist at the origin root.
 
 ### Repeat the checks
 
 ```sh
-npm ci
-npm ci --prefix sender
-npm ci --prefix spacetimedb
 npx playwright install chromium
-npm run check
-npm run build
-npm test
+npm run verify
 # Separate terminal with SpacetimeDB CLI 2.19.0
 spacetime start -l 127.0.0.1:3000 --in-memory
 # From the hub, with spacetime on PATH
@@ -62,6 +58,4 @@ Sign a second player in on another device and confirm the game appears in Friend
 
 ## Add a game
 
-Start a new repo from the game files with a new package name, original artwork, a standalone index and Vite scripts. Export mount(root) returning cleanup, hero and cover SVG markup from game.js. Namespace CSS and local scores. Do not implement login, service workers, redirects or token handoffs in a game. Keep runtime dependencies self-contained. Review the exact code as trusted first-party JavaScript because it shares the hub origin.
-
-Add an actions/checkout step alongside whack-a-mole with the reviewed full 40-character SHA and sibling path. Add that path to Vite's development allowlist. Add a route, card and mount branch in src/main.ts, register the slug in vite.config.js and src/session.ts, and update the server heartbeat allowlist and Friends label. Include only offline-capable routes in the service worker precache. Add tests for direct URL, refresh, mobile play and cleanup. Republish the module before enabling the new slug. Upgrade an approved game by reviewing its diff, updating the SHA in the hub workflow and rerunning the checks.
+Use `npm run new:game -- your-slug "Your title"`. Follow [the game guide](docs/creating-games.md) to preview, test, publish and pin your game. The two-seat starter is available locally and never appears in the public game grid.

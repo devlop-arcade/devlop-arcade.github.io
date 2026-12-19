@@ -18,7 +18,18 @@ const path = ".local-db";
 mkdirSync(path + "/src", { recursive: true });
 for (const f of ["package.json", "tsconfig.json"])
   copyFileSync("spacetimedb/" + f, path + "/" + f);
-const production = readFileSync("spacetimedb/src/index.ts", "utf8");
+const production = readFileSync("spacetimedb/src/index.ts", "utf8").replace(
+  "../../games.json",
+  "../games.json",
+);
+const catalog = JSON.parse(readFileSync("games.json", "utf8"));
+catalog.games.push({
+  id: "multiplayer-test",
+  maxPlayers: 2,
+  maxScore: 50,
+  enabled: true,
+});
+writeFileSync(path + "/games.json", JSON.stringify(catalog));
 writeFileSync(
   path + "/src/index.ts",
   production.replace(
@@ -47,7 +58,15 @@ const connect = (token: string) =>
           .subscriptionBuilder()
           .onApplied(() => resolve(c))
           .onError((e) => reject(e))
-          .subscribe([tables.roster, tables.outbox]),
+          .subscribe([
+            tables.roster,
+            tables.outbox,
+            tables.myProfiles,
+            tables.myProgress,
+            tables.leaderboard,
+            tables.activity,
+            tables.frames,
+          ]),
       )
       .build();
   });
@@ -100,6 +119,74 @@ assert.equal(
 );
 await assert.rejects(b.reducers.testPush({}));
 await assert.rejects(b.reducers.finish({ job: 1n, expired: false }));
+
+await a.reducers.addProfile({ name: "Avery" });
+await a.reducers.addProfile({ name: "Cam" });
+await assert.rejects(a.reducers.addProfile({ name: " cam " }));
+await wait(() => a.db.myProfiles.count() === 3n);
+const children = [...a.db.myProfiles.iter()].filter((p) => p.slot);
+const avery = children.find((p) => p.name === "Avery")!.slot;
+const cam = children.find((p) => p.name === "Cam")!.slot;
+assert.equal(b.db.myProfiles.count(), 1n);
+const play = { game: "whack-a-mole", slot: avery };
+await assert.rejects(b.reducers.playAs(play));
+await assert.rejects(b.reducers.renameProfile({ slot: avery, name: "Other" }));
+await a2.reducers.playAs(play);
+await wait(() =>
+  list(b).some((p) => p.name === "Avery" && p.game === play.game),
+);
+assert.equal(list(b).length, 3);
+assert.ok(!list(b).some((p) => p.name === "Cam"));
+const round = { ...play, points: 28, badge: "streak" };
+await assert.rejects(b.reducers.recordProgress(round));
+await assert.rejects(a2.reducers.recordProgress({ ...round, points: 99999 }));
+await assert.rejects(a2.reducers.recordProgress({ ...round, slot: cam }));
+await a2.reducers.recordProgress(round);
+await a2.reducers.recordProgress({ ...round, points: 2 });
+assert.equal(b.db.myProgress.count(), 0n);
+await wait(() => w.db.leaderboard.count() === 1n);
+assert.deepEqual(
+  [...w.db.leaderboard.iter()].map((x) => [x.name, x.score]),
+  [["Avery", 28]],
+);
+await a2.reducers.playAs({ ...play, slot: cam });
+await a2.reducers.recordProgress({ ...round, slot: cam, points: 32 });
+await wait(() =>
+  [...b.db.leaderboard.iter()].some((x) => x.name === "Cam" && x.rank === 1),
+);
+assert.equal([...a2.db.myProgress.iter()].length, 2);
+await a2.reducers.playAs(play);
+await a2.reducers.playAs({ ...play, slot: 0 });
+console.log("Family isolation, personal bests and public rankings passed");
+await a2.reducers.sendFrame({ slot: 0, values: [4, 18, 5] });
+await wait(() => w.db.frames.count() === 1n);
+const single = [...w.db.frames.iter()][0].room;
+await assert.rejects(w.reducers.sendFrame({ slot: 0, values: [1] }));
+await assert.rejects(b.reducers.joinMatch({ slot: 0, room: single }));
+const mp = { game: "multiplayer-test", slot: 0 };
+await a2.reducers.playAs(mp);
+await b.reducers.playAs(mp);
+await wait(() =>
+  [...w.db.activity.iter()].some(
+    (p) => p.name === "Alice" && p.game === mp.game,
+  ),
+);
+const room = [...w.db.activity.iter()].find(
+  (p) => p.name === "Alice" && p.game === mp.game,
+)!.room;
+await b.reducers.joinMatch({ slot: 0, room });
+await a2.reducers.sendFrame({ slot: 0, values: [42] });
+await b.reducers.sendFrame({ slot: 0, values: [12] });
+await wait(
+  () => [...w.db.frames.iter()].filter((p) => p.room === room).length === 2,
+);
+await a.reducers.playAs({ ...mp, slot: cam });
+await assert.rejects(a.reducers.joinMatch({ slot: cam, room }));
+await a2.reducers.playAs({ ...play, slot: 0 });
+await wait(() => w.db.frames.count() === 0n);
+await a.reducers.playAs({ slot: 0, game: "" });
+await b.reducers.playAs({ slot: 0, game: "" });
+console.log("Public watch, authenticated join, full room and teardown passed");
 const sub = {
   endpoint: "https://web.push.apple.com/fixture",
   auth: "a".repeat(22),
