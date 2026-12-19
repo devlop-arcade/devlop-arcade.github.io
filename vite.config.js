@@ -1,3 +1,5 @@
+import { verifyBundle } from "./scripts/bundle.mjs";
+import { existsSync } from "node:fs";
 import { defineConfig } from "vite";
 import {
   mkdirSync,
@@ -13,15 +15,21 @@ import { active, inspect, folder } from "./scripts/registry.mjs";
 export default defineConfig(({ command, isPreview }) => {
   const dev = command === "serve" && !isPreview;
   const games = active(dev);
-  if (!isPreview) for (const game of games) inspect(game, !dev);
+  const source = (g) =>
+    g.bundle && (!dev || !existsSync(folder(g.id)))
+      ? verifyBundle(g)
+      : folder(g.id);
+  if (!isPreview)
+    for (const game of games)
+      if (source(game) === folder(game.id)) inspect(game, !dev);
   const routes = ["games", "friends", ...games.map((g) => g.id)];
   const imports = games.map(
     (g, i) =>
-      `import * as art${i} from ${JSON.stringify(resolve(folder(g.id), "art.js"))}`,
+      `import * as art${i} from ${JSON.stringify(resolve(source(g), "art.js"))}`,
   );
   const entries = games.map(
     (g, i) =>
-      `{...${JSON.stringify(g)},hero:art${i}.hero,cover:art${i}.cover,icon:art${i}.icon,load:()=>import(${JSON.stringify(resolve(folder(g.id), "game.js"))})}`,
+      `{...${JSON.stringify(g)},hero:art${i}.hero,cover:art${i}.cover,icon:art${i}.icon,load:()=>import(${JSON.stringify(resolve(source(g), "game.js"))})}`,
   );
   return {
     server: {

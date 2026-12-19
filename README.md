@@ -1,12 +1,12 @@
 # Devlop Arcade
 
-A same-origin PWA and one independently runnable game. The hub owns login, navigation, installation, presence and notifications. Whack-a-Mole runs in guest mode without an account. Signed-in players can switch family profiles from Account. Nicknames, live games and top scores are public. Use nicknames without personal details. Guests can watch from Friends and play with local progress.
+A same-origin PWA with [Whack-a-Mole](https://devlop-arcade.github.io/whack-a-mole/) and [Spark Tap](https://devlop-arcade.github.io/spark-tap/). The hub owns login, navigation, installation, presence and notifications. Both games support guest play and cached offline rounds. Signed-in players can switch family profiles from Account. Nicknames, live games and top scores are public. Use nicknames without personal details. Guests can watch from Friends and play with local progress.
 
 [Agent instructions](AGENTS.md) · [Architecture](docs/architecture.md) · [Create a game](docs/creating-games.md) · [Shared SDK and pixel kit](docs/sdk.md) · [Releases](docs/deployment.md)
 
 ## Local run
 
-Use Node 24, npm and Python 3. Keep the two repos beside one another.
+Use Node 24, npm and Python 3. Keep game checkouts beside the hub.
 
 ```sh
 git clone https://github.com/devlop-arcade/devlop-arcade.github.io.git
@@ -15,7 +15,7 @@ npm run setup
 npm run dev
 ```
 
-Setup clones missing pinned games beside the hub. To run the standalone game, run `npm ci && npm run dev` inside whack-a-mole. To exercise installation and offline support, use `npm run build && npm run preview` in the hub. Vite development mode skips service worker registration. The production build writes physical index files for /, /games/, /friends/, /callback/ and /whack-a-mole/. Serve dist at the origin root.
+Setup clones public pins and verifies the compiled Spark Tap files. To edit [Spark Tap](https://github.com/devlop-arcade/spark-tap), clone its private repo beside the hub and restart the development server. To run the standalone game, run `npm ci && npm run dev` inside whack-a-mole. To exercise installation and offline support, use `npm run build && npm run preview` in the hub. Vite development mode skips service worker registration. The production build writes physical index files for /, /games/, /friends/, /callback/ /whack-a-mole/ and /spark-tap/. Serve dist at the origin root.
 
 ### Repeat the checks
 
@@ -34,7 +34,7 @@ Set CHROMIUM=/usr/bin/chromium for a system installation. The database suite nee
 
 The [hub](https://devlop-arcade.github.io/) and [Whack-a-Mole](https://devlop-arcade.github.io/whack-a-mole/) share one Pages origin. The public game source lives in [devlop-arcade/whack-a-mole](https://github.com/devlop-arcade/whack-a-mole). Clone it and this repo as siblings.
 
-Select **Approved arcade release** in GitHub Actions and dispatch on main. The workflow checks out the game at its reviewed commit, builds the hub, tests the static files and uploads only hub/dist to Pages. Pushing a change alone does not publish it. The Pages source must be GitHub Actions. Keep .env.production limited to browser-visible configuration. For a private game checkout, set GAMES_READ_TOKEN using a fine-grained read-only Actions secret for that game.
+Select **Approved arcade release** in GitHub Actions and dispatch on main. The workflow checks out public game sources or verifies a pinned browser bundle, builds the hub, tests the static files and uploads only hub/dist to Pages. Pushing a change alone does not publish it. The Pages source must be GitHub Actions. Keep .env.production limited to browser-visible configuration. For a private game checkout, set GAMES_READ_TOKEN using a fine-grained read-only Actions secret for that game.
 
 ### Login and database
 

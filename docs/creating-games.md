@@ -18,6 +18,12 @@ npm run pin -- brass-dash
 npm run verify
 ```
 
-Pinning requires a clean checkout whose commit is on a remote branch. It removes the local draft and records a full SHA. Inspect the registry diff. Publish server allowlist changes before releasing a new route. The existing workflow supports all registry entries without a separate deployment per game. A private game requires repository read access in the build. Assets and bundled code on Pages are public.
+Pinning requires a clean checkout whose commit is on a remote branch. It removes the local draft and records a full SHA. Inspect the registry diff. Publish server allowlist changes before releasing a new route. The existing workflow supports all registry entries without a separate deployment per game. A direct private source checkout requires repository read access in the build. The bundled release option below avoids that dependency. Assets and bundled code on Pages are public.
 
 The canonical template is game-template/ plus kit/. A separate GitHub template can mirror those files. The generator has no network dependency on that mirror.
+
+## Private source with a public browser build
+
+For a JS and CSS game like [Spark Tap](https://github.com/devlop-arcade/spark-tap), push a clean game commit. Run `npm run pin -- spark-tap --bundle` from the hub. Later pins automatically regenerate the bundle. Review and commit games.json and bundles/spark-tap together. The public browser modules contain the playable code, CSS and artwork. Leave secrets and private data out of them. The bundler skips standalone HTML, source maps, tests, configuration files and private repo history.
+
+The registry pins both the full source commit and a digest covering the ID, revision and browser files. Production always verifies and builds from those files. No private checkout or token is required for Pages. The development server prefers a sibling source checkout if present. After cloning a game restart Vite. In the absence of source access the hub still runs the approved bundle. Refresh the kit and run the game tests before pinning.

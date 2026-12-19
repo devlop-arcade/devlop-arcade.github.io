@@ -88,6 +88,36 @@ export async function browserCheck(
     await expect(guest.locator(".holes button").first()).toBeDisabled();
     await tab.close();
     await expect(guest.getByText("Game closed")).toBeVisible();
+    const spark = await a.context().newPage();
+    await spark.goto("/spark-tap/");
+    await guest.goto("/friends/");
+    const player = guest
+      .locator(".friend")
+      .filter({ hasText: "Apple" })
+      .filter({ hasText: "Spark Tap" });
+    await player.getByText("Watch").click();
+    await expect(guest.getByText("Watching Apple")).toBeVisible();
+    await expect(guest.locator(".spark-tap button")).toHaveCount(0);
+    await spark.getByText("Start round").click();
+    await expect(guest.locator(".st-orb")).toBeVisible();
+    for (let i = 0; i < 24; i++) {
+      const orb = spark.locator(".st-orb");
+      await expect(orb).toBeVisible();
+      const pos = (await orb.boundingBox())!;
+      await spark.mouse.click(pos.x + pos.width / 2, pos.y + pos.height / 2);
+      if (!i)
+        await expect(guest.locator(".st-stats b").first()).not.toHaveText("0");
+    }
+    await expect(guest.getByText("Round complete")).toBeVisible();
+    await expect(guest.locator(".standing")).toContainText("Apple");
+    await expect(guest.locator(".st-stats b").first()).toHaveText(
+      await spark.locator(".st-stats b").first().innerText(),
+    );
+    await spark.close();
+    await expect(guest.getByText("Game closed")).toBeVisible();
+    console.log(
+      "Spark Tap signed-in round, live guest spectator and public score passed",
+    );
     await guest.close();
     console.log("Live guest watch, touch score and host disconnect passed");
     await expect(

@@ -61,3 +61,48 @@ test("phone navigation, guest settings and no automatic permission", async ({
   await page.getByText("Play now").click();
   await expect(page).toHaveURL(/\/whack-a-mole\/$/);
 });
+
+test("Spark Tap direct refresh, touch precision, miss, pause and offline replay", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:4180",
+    viewport: { width: 375, height: 812 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto("/spark-tap/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect(page.locator('.picker [aria-pressed="true"]')).toHaveText(
+    "Spark Tap",
+  );
+  await page.getByText("Start round").tap();
+  const orb = page.locator(".st-orb");
+  const hit = async () => {
+    await expect(orb).toBeVisible();
+    const pos = (await orb.boundingBox())!;
+    await page.touchscreen.tap(pos.x + pos.width / 2, pos.y + pos.height / 2);
+  };
+  await hit();
+  await expect(page.locator(".st-stats b").nth(2)).toHaveText("100%");
+  await expect(orb).toBeVisible();
+  await page.getByText("Pause", { exact: true }).tap();
+  await expect(orb).toBeHidden();
+  await page.getByText("Resume").tap();
+  await page.locator(".st-field").tap({ position: { x: 4, y: 6 } });
+  await expect(page.locator(".st-stats b").nth(2)).toHaveText("50%");
+  for (let i = 1; i < 24; i++) await hit();
+  await expect(page.getByText("Play again")).toBeVisible();
+  await expect(page.locator(".st-modal p")).toContainText("24 centers");
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText("Spark Tap");
+  await expect(page.locator(".st-footer span")).not.toHaveText("Best 0");
+  await page.getByText("Start round").tap();
+  await hit();
+  await context.close();
+});

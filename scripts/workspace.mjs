@@ -1,3 +1,4 @@
+import { bundle, verifyBundle } from "./bundle.mjs";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -38,6 +39,21 @@ if (command === "setup") {
   delete process.env.GAMES_READ_TOKEN;
   for (const g of active()) {
     const dir = folder(g.id);
+    if (g.bundle) {
+      verifyBundle(g);
+      if (ci || !existsSync(dir)) {
+        console.log(
+          "Verified browser bundle for " +
+            g.id +
+            " at " +
+            g.version +
+            ". For source edits clone https://github.com/" +
+            g.repository +
+            " beside the hub.",
+        );
+        continue;
+      }
+    }
     if (!existsSync(dir)) {
       const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
       if (githubToken)
@@ -178,6 +194,8 @@ if (command === "setup") {
     );
   if (!games.includes(game)) games.push(game);
   game.version = sha;
+  if (game.bundle || process.argv.includes("--bundle"))
+    game.bundle = await bundle(game);
   save(games, false);
   if (drafts.includes(game))
     save(

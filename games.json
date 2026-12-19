@@ -11,6 +11,19 @@
       "maxScore": 315,
       "offline": true,
       "enabled": true
+    },
+    {
+      "id": "spark-tap",
+      "name": "Spark Tap",
+      "description": "Catch 24 stars. Speed and precision count.",
+      "repository": "devlop-arcade/spark-tap",
+      "path": "/spark-tap/",
+      "version": "8065d2241fcc20600d1a03bbaebb823e66eb89d9",
+      "maxPlayers": 1,
+      "maxScore": 7200,
+      "offline": true,
+      "enabled": true,
+      "bundle": "2ebcbc7b358746f0e69c01dbee0bdf147d4f751d4c9e456544d372e874c29ad5"
     }
   ]
 }

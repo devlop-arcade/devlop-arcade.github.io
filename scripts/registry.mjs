@@ -41,6 +41,13 @@ export function validate(entries, local = false) {
       !(typeof g.version === "string" && /^[a-f0-9]{40}$/.test(g.version))
     )
       throw Error("Use a full commit SHA for " + g.id);
+    if (
+      g.bundle !== undefined &&
+      (!g.version ||
+        typeof g.bundle !== "string" ||
+        !/^[0-9a-f]{64}$/.test(g.bundle))
+    )
+      throw Error("Invalid browser bundle hash");
     for (const key of ["name", "description"])
       if (
         typeof g[key] !== "string" ||

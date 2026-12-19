@@ -4,7 +4,7 @@ This is the primary repo for Devlop Arcade. Give a new agent this repo and the t
 
 ## First run
 
-1. Use Node 24, npm, Git, and Python 3. From the hub run `npm run setup` to clone missing approved games at their exact commits and install dependencies. Existing game checkouts stay on their current branch. An organization GitHub app may need permission for new private repos.
+1. Use Node 24, npm, Git, and Python 3. From the hub run `npm run setup` to clone missing approved games at their exact commits and install dependencies. For entries with a bundle hash, setup verifies the compiled copy. To edit a bundled game, clone its private repo next to this checkout, for example `git clone https://github.com/devlop-arcade/spark-tap.git ../spark-tap`. Never edit bundles by hand. Existing game checkouts stay on their current branch. An organization GitHub app may need permission for new private repos.
 2. Run `npm run dev` for the integrated arcade. The default development environment supports guest play. Run `npm run dev` in one game's repo for standalone play. Use separate ports for simultaneous work.
 3. Inspect [games.json](games.json). Each enabled entry maps an exact GitHub repository to a sibling directory, route, artwork and score and player limits. For example, the Whack-a-Mole source lives at ../whack-a-mole and https://github.com/devlop-arcade/whack-a-mole. New clones start at a detached pin. Create a branch before editing. Inspect newer commits before choosing the starting point.
 4. Read [architecture](docs/architecture.md), [creating games](docs/creating-games.md), [SDK](docs/sdk.md) and [deployment](docs/deployment.md) as appropriate.
@@ -19,6 +19,6 @@ This is the primary repo for Devlop Arcade. Give a new agent this repo and the t
 
 ## Finish
 
-Push a reviewed game commit first, then `npm run pin -- slug` in the hub. Review only the intended games.json changes and merge pins from other agents without losing them. Never reset someone else's checkout to a pin. Validate a release in a clean sibling workspace.
+Push a reviewed game commit first, then `npm run pin -- slug` in the hub. Existing bundled games regenerate their browser files automatically. Review the compiled output and intended games.json changes and merge pins from other agents without losing them. Never reset someone else's checkout to a pin. Validate a release in a clean sibling workspace.
 
 Run `npx playwright install chromium` once or set CHROMIUM to a local executable. Run `npm run verify` for registry, SDK, type, push, build and browser checks. Run the isolated database suite from README.md for profile, presence, scoring and multiplayer changes. Check desktop and phone, fresh navigation, reload, offline claims and cleanup. Publish or deploy only within the user's authorization. Report repo links and tested commits, what went live, and any simulated or missing verification.

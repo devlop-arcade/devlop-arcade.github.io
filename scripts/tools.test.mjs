@@ -1,3 +1,4 @@
+import { verifyBundle } from "./bundle.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -38,6 +39,13 @@ test("registry rejects route collisions, untrusted remotes and floating revision
   }
   assert.throws(() => validate([g, g]));
   for (const game of active()) {
+    if (game.bundle) {
+      const dir = verifyBundle(game);
+      for (const key of ["art.js", "game.js", "play.js", "style.css"])
+        assert.ok(existsSync(join(dir, key)));
+      assert.throws(() => verifyBundle({ ...game, version: "0".repeat(40) }));
+      continue;
+    }
     inspect(game, true);
     const source = readFileSync(join(folder(game.id), "art.js"), "utf8");
     for (const name of ["hero", "cover", "icon"])
