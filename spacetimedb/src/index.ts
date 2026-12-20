@@ -1,5 +1,14 @@
 import { emptyRoom, fight } from "./smack.js";
-import { act, create, near, maxHp, type Hero, type World } from "./ember";
+import {
+  act,
+  create,
+  near,
+  maxHp,
+  restore,
+  visible,
+  type Hero,
+  type World,
+} from "./ember";
 import {
   schema,
   table,
@@ -652,7 +661,7 @@ export const venture = db.reducer(
       s.game !== game ||
       !allowed.has(game) ||
       action.length > 12 ||
-      (action !== "aid" && target > 142)
+      (action !== "aid" && target > 4095)
     )
       throw new SenderError("Enter Emberdeep first.");
     const key = ctx.sender.toHexString() + "/" + slot + "/" + game;
@@ -675,7 +684,7 @@ export const venture = db.reducer(
     if (!old) throw new SenderError("Create your character.");
     const realm = ctx.db.realms.id.find(1);
     const w: World = JSON.parse(realm?.data ?? "{}"),
-      h: Hero = JSON.parse(old.data);
+      h: Hero = restore(JSON.parse(old.data));
     const previous = h.renown;
     if (action === "aid") {
       const seat = ctx.db.seats.id.find(target);
@@ -689,8 +698,8 @@ export const venture = db.reducer(
       );
       if (!recipient || recipient.key === key)
         throw new SenderError("Select another player.");
-      const ally: Hero = JSON.parse(recipient.data);
-      if (ally.z !== h.z || !(near(ally.p, h.p) || ally.p === h.p))
+      const ally: Hero = restore(JSON.parse(recipient.data));
+      if (ally.z !== h.z || !near(ally, h))
         throw new SenderError("Stand beside your ally.");
       if (!h.pack.potions || ally.hp >= maxHp(ally))
         throw new SenderError("You need a tonic and an injured ally.");
@@ -776,7 +785,7 @@ export const explorers = db.view(
         tab.id.toHexString() + "/" + slot + "/emberdeep",
       );
       if (!hero) continue;
-      const h: Hero = JSON.parse(hero.data),
+      const h: Hero = restore(JSON.parse(hero.data)),
         mine = tab.id.isEqual(ctx.sender);
       const name = slot
         ? ctx.db.family.slot.find(slot)?.name
@@ -784,7 +793,7 @@ export const explorers = db.view(
       if (name)
         result.push({
           seat: seat.id,
-          p: h.p,
+          p: visible(h, Number(hero.updated / 1000n)),
           z: h.z,
           look: h.look,
           hp: h.hp,

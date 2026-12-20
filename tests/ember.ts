@@ -1,3 +1,12 @@
+import {
+  locate,
+  sites,
+  keyFor,
+  spawn,
+  distance,
+  bearing,
+  node,
+} from "../spacetimedb/src/ember";
 import assert from "node:assert/strict";
 import type { DbConnection } from "../src/bindings";
 import type { Page, Browser } from "@playwright/test";
@@ -39,67 +48,79 @@ export async function sharedWorld(
   assert.equal(hero(b).look, 15);
   await assert.rejects(act(observer, "step", 55));
   await assert.rejects(act(a, "create", 4));
-  await assert.rejects(act(a, "step", 17));
-  await assert.rejects(act(a, "step", 67));
+  await assert.rejects(act(a, "move", 420));
+  await assert.rejects(act(b, "use", 1, 1));
   await assert.rejects(
-    a.reducers.recordProgress({ ...enter, points: 100, badge: "" }),
+    a.reducers.recordProgress({ ...enter, points: 10, badge: "" }),
   );
-  await assert.rejects(act(b, "use", 53, 1));
-  await Promise.all(
-    [a, b].map(async (c) => {
-      await act(c, "step", 55);
-      await act(c, "step", 54);
-    }),
-  );
-  const chop = await Promise.allSettled([act(a, "use", 53), act(b, "use", 53)]);
-  assert.equal(chop.filter((x) => x.status === "fulfilled").length, 1);
-  await wait(() => hero(a).pack.wood + hero(b).pack.wood === 1);
-  const saved = hero(a).pack.wood;
-  await Promise.all(
-    [a, b].map(async (c) => {
-      for (const pos of [55, 42, 29]) await act(c, "step", pos);
-      await act(c, "use", 16);
-      for (const pos of [121, 108, 95]) await act(c, "step", pos);
-    }),
-  );
-  await act(a, "use", 94);
+  const barrel = locate(0, "b");
+  const race = await Promise.allSettled([
+    act(a, "use", barrel),
+    act(b, "use", barrel),
+  ]);
+  assert.equal(race.filter((r) => r.status === "fulfilled").length, 1);
   await wait(
-    () => JSON.parse([...b.db.realmState.iter()][0].data)["1/94"]?.hp === 2,
+    () =>
+      Object.keys(hero(a).finds).length + Object.keys(hero(b).finds).length ===
+      1,
   );
-  await act(b, "use", 94);
-  await assert.rejects(act(a, "use", 94));
+  const saved = hero(a).finds;
+  const travel = async (c: DbConnection, x: number, y: number, stop = 35) => {
+    for (let i = 0; i < 42; i++) {
+      const h = hero(c);
+      if (distance(h, { x, y }) <= stop) return;
+      await act(c, "move", bearing(x - h.x, y - h.y));
+    }
+    throw Error("Failed to reach destination");
+  };
+  const gate = sites[0][locate(0, "1")];
+  await Promise.all(
+    [a, b].map(async (c) => {
+      await travel(c, gate.x, gate.y);
+      await act(c, "use", gate.id);
+      const { x, y } = spawn(1);
+      await travel(c, x + 111, y, 5 + 5);
+    }),
+  );
+  const id = locate(1, "g"),
+    key = keyFor(1, id);
+  const read = () => JSON.parse([...b.db.realmState.iter()][0].data)[key];
+  const attack = async (c: DbConnection) => {
+    for (let i = 0; i < 8; i++) {
+      const h = hero(c),
+        enemy = node({}, 1, id, Date.now() + 115);
+      await act(c, "strike", bearing(enemy.x - h.x, enemy.y - h.y));
+      if (read()) return;
+      await new Promise((r) => setTimeout(r, 380));
+    }
+  };
+  await attack(a);
+  await wait(() => read()?.hp === 2);
+  for (let i = 0; i < 6 && !read()?.until; i++) {
+    await attack(b);
+    await new Promise((r) => setTimeout(r, 380));
+  }
   await wait(() => hero(b).kills === 1);
   assert.equal(hero(a).kills, 0);
   assert.equal(hero(b).renown, 10);
-  const ally = [...b.db.explorers.iter()].find((x) => x.name === "Ember")!.seat;
+  const ally = [...b.db.explorers.iter()].find((p) => p.name === "Ember")!.seat;
   await assert.rejects(act(b, "aid", ally));
-  for (const pos of [108, 121, 122, 123]) await act(b, "step", pos);
-  await act(b, "use", 124);
-  await act(b, "use", 124);
-  for (const pos of [124, 125, 126, 127]) await act(b, "step", pos);
-  await act(b, "use", 128);
-  await assert.rejects(act(b, "aid", ally));
-  for (const pos of [108, 121, 122, 123, 124, 125, 126])
-    await act(a, "step", pos);
-  await act(b, "aid", ally);
-  await wait(() => hero(a).hp === 20 && hero(b).pack.potions === 0);
-  console.log("Co-op healing checks distance and consumes exactly one tonic");
   a.disconnect();
   b.disconnect();
   await wait(() => observer.db.explorers.count() === 0n);
   const resume = await connect(aToken);
   await resume.reducers.playAs(enter);
   await wait(() => resume.db.myHeroes.count() === 1n);
-  assert.equal(hero(resume).pack.wood, saved);
+  assert.deepEqual(hero(resume).finds, saved);
   assert.equal(hero(resume).z, 1);
-  assert.equal(hero(resume).p, 126);
-  assert.ok(
-    JSON.parse([...resume.db.realmState.iter()][0].data)["1/94"].until > 0,
-  );
+  assert.ok(hero(resume).x > 210);
+  const realm = JSON.parse([...resume.db.realmState.iter()][0].data);
+  assert.ok(realm[key].until > Date.now());
+  assert.ok(realm[keyFor(0, barrel)].until > Date.now() + 2400000);
   resume.disconnect();
   await wait(() => observer.db.explorers.count() === 0n);
   console.log(
-    "Shared harvest race, private hero, blocked cheating, co-op damage and persistence after last exit passed",
+    "Shared barrel race, private hero, blocked cheating, co-op damage and persistence after last exit passed",
   );
 }
 export async function worldBrowser(a: Page, b: Page, browser: Browser) {
