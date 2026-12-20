@@ -50,6 +50,19 @@
       "offline": false,
       "enabled": true,
       "bundle": "af8df0faaa23a678844d5194b1eadd184ab465f62f4e20cf6b8fb1d143654d9c"
+    },
+    {
+      "id": "fruit-wars",
+      "name": "Fruit Wars",
+      "description": "Command fruit armies. Transform your outposts and capture the rival crown.",
+      "repository": "devlop-arcade/fruit-wars",
+      "path": "/fruit-wars/",
+      "version": "05262def77de64fb7acc0a38875a877614dd1df4",
+      "maxPlayers": 2,
+      "maxScore": 10000,
+      "offline": false,
+      "enabled": true,
+      "bundle": "3f61084c9706722421201c3735c649e1451e6674f17889c491628e7c801b2323"
     }
   ]
 }

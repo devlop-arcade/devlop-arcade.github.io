@@ -1,3 +1,4 @@
+import { fruitBrowser } from "./fruit";
 import {smackBrowser} from "./smack";
 import { interruptWorld, renewWorld } from "./recovery";
 import { worldBrowser } from "./ember";
@@ -70,6 +71,7 @@ export async function browserCheck(
       b.locator(".friend").filter({ hasNotText: "Bob" }),
     ).toContainText("Apple");
     await smackBrowser(a,b,browser);
+    await fruitBrowser(a, b, browser);
     await worldBrowser(a, b, browser);
     await interruptWorld(a);
     await renewWorld(a, first);

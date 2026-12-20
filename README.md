@@ -63,3 +63,7 @@ Use `npm run new:game -- your-slug "Your title"`. Follow [the game guide](docs/c
 ## Persistent worlds
 
 [Emberdeep](docs/emberdeep.md) uses its own server rules for shared dungeons, character saves and renown. Its browser demo uses a separate local save.
+
+### Fruit Wars
+
+[Play the arcade edition](https://devlop-arcade.github.io/fruit-wars/) or open its [private source](https://github.com/devlop-arcade/fruit-wars). This two-seat adaptation of [seven-cycle-chess](https://github.com/kjhunkler/seven-cycle-chess) uses hub presence and public numeric frames. Join starts a fresh duel against the host on the selected board. Watch is read-only. The host simulates the battle and checks orders. Host departure ends the match. Faster victories earn more points on the casual leaderboard. There is no separate lobby or game login.

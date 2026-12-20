@@ -251,3 +251,35 @@ test("Emberdeep interior travel, personal clue, return and reload by touch", asy
   expect(errors).toEqual([]);
   await page.close();
 });
+
+test("Fruit Wars touch routes, map selection and direct refresh", async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({
+    baseURL: "http://127.0.0.1:4180",
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await ctx.newPage();
+    await page.goto("/fruit-wars/");
+    await page.reload();
+    await page.getByLabel("Battlefield").selectOption("9");
+    await expect(page.locator(".fw-pads [data-node]")).toHaveCount(20);
+    await page.locator('[data-node="0"]').tap();
+    await page.locator(".fw-pads .linked").first().tap();
+    await expect(page.locator(".fw-lines path")).toHaveCount(1);
+    await expect(page.locator(".fw-lines circle").first()).toBeVisible();
+    await page.locator('[data-node="0"]').tap();
+    await page.getByText("Stop routes").tap();
+    await expect(page.locator(".fw-lines path")).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
