@@ -141,3 +141,45 @@ test("Emberdeep phone hero creation, practice round, crawl and return", async ({
   await expect(page.locator(".ed-location")).toContainText("Hearthwick");
   await context.close();
 });
+
+test("SmackTown mobile practice uses only the arcade session and stays out of offline precache", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/smack-town/");
+  await page.reload();
+  const frame = page.frameLocator('iframe[title="SmackTown"]');
+  await expect(frame.locator("#menu-name")).toHaveText("Guest");
+  await expect(frame.locator("#menu-code")).toBeHidden();
+  await expect(page.locator(".labels")).toContainText("Lifetime kills");
+  expect(await page.locator("iframe").getAttribute("sandbox")).toBe(
+    "allow-scripts",
+  );
+  await page.getByRole("button", { name: "Expand", exact: true }).click();
+  await frame.locator("#menu-solo").click();
+  await frame.locator("#help-close").click();
+  await expect
+    .poll(() =>
+      frame
+        .locator("body")
+        .evaluate(() => (window as any).__smack().session.game.tick),
+    )
+    .toBeGreaterThan(5);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  expect(
+    await page.evaluate(async () =>
+      (
+        await Promise.all(
+          (await caches.keys()).map(async (k) =>
+            (await (await caches.open(k)).keys()).map((r) => r.url),
+          ),
+        )
+      )
+        .flat()
+        .some((u) => u.includes("/smack-town/arena/")),
+    ),
+  ).toBeFalsy();
+});

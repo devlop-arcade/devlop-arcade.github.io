@@ -188,8 +188,24 @@ export async function init(update: () => void) {
       .onConnect((c) => {
         db = c;
         problem = "";
+        let castRoom = 0;
+        let unsubscribe: (() => void) | undefined;
         const sync = () => {
           if (!boardReady) return;
+          if (activeGame?.id === "smack-town") {
+            const room = requested || myArena(c)?.room || 0;
+            if (room !== castRoom) {
+              castRoom = room;
+              unsubscribe?.();
+              unsubscribe = undefined;
+              if (room) {
+                const sub = c
+                  .subscriptionBuilder()
+                  .subscribe("SELECT * FROM smack_video WHERE room = " + room);
+                unsubscribe = () => sub.unsubscribe();
+              }
+            }
+          }
           players = [...c.db.roster.iter()];
           profiles = [...c.db.myProfiles.iter()].sort(
             (a, b) => a.slot - b.slot,
@@ -216,6 +232,9 @@ export async function init(update: () => void) {
           c.db.leaderboard,
           c.db.activity,
           c.db.frames,
+          c.db.smackRooms,
+          c.db.mySmackSeats,
+          c.db.smackVideo,
           c.db.explorers,
           c.db.myHeroes,
           c.db.realmState,
@@ -223,6 +242,8 @@ export async function init(update: () => void) {
           table.onInsert(change);
           table.onDelete(change);
         }
+        c.db.smackRooms.onUpdate(change);
+        c.db.smackVideo.onUpdate(change);
         async function beat() {
           try {
             await c.reducers.playAs({ game: joinFailure ? "" : game, slot });
@@ -255,6 +276,10 @@ export async function init(update: () => void) {
           .subscribe([
             tables.leaderboard,
             tables.activity,
+            tables.smackRooms,
+            ...(activeGame?.id === "smack-town" && signed && !watching
+              ? [tables.mySmackSeats]
+              : []),
             ...(activeGame?.id === "emberdeep"
               ? [
                   tables.explorers,
@@ -268,6 +293,7 @@ export async function init(update: () => void) {
           ]);
         if (
           activeGame?.id !== "emberdeep" &&
+          activeGame?.id !== "smack-town" &&
           (watching || (activeGame && activeGame.maxPlayers > 1))
         ) {
           const query = requested
@@ -315,6 +341,42 @@ export function worldState() {
       if (!ready || !me() || !db || watching || game !== "emberdeep")
         throw Error("Sign in and connect to play.");
       await db.reducers.venture({ action, target, slot });
+    },
+  };
+}
+
+export const smackLobby = (room: number) =>
+  db?.db.smackRooms.room.find(room)?.lobby;
+function myArena(c: DbConnection) {
+  return Array.from(c.db.mySmackSeats.iter()).find(
+    (s) => s.connection.toHexString() === c.connectionId.toHexString(),
+  );
+}
+export function arenaState() {
+  if (activeGame?.id !== "smack-town") return;
+  const peer = db && myArena(db);
+  const room = requested || peer?.room || 0;
+  return {
+    room,
+    seat: peer?.seat ?? 0,
+    connected: boardReady || (!signed && !watching),
+    signed,
+    watching,
+    joining,
+    failed: !!joinFailure,
+    lobby: smackLobby(room),
+    frame: db?.db.smackVideo.room.find(room)?.frame,
+    async act(op: string, body: string) {
+      if (
+        !ready ||
+        !db ||
+        watching ||
+        game !== "smack-town" ||
+        joinFailure ||
+        !me()
+      )
+        throw Error("Sign in and join an open fight.");
+      await db.reducers.smack({ op, body, slot });
     },
   };
 }

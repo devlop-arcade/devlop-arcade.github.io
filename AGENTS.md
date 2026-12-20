@@ -24,3 +24,5 @@ Push a reviewed game commit first, then `npm run pin -- slug` in the hub. Existi
 Run `npx playwright install chromium` once or set CHROMIUM to a local executable. Run `npm run verify` for registry, SDK, type, push, build and browser checks. Run the isolated database suite from README.md for profile, presence, scoring and multiplayer changes. Check desktop and phone, fresh navigation, reload, offline claims and cleanup. Publish or deploy only within the user's authorization. Report repo links and tested commits, what went live, and any simulated or missing verification.
 
 For Emberdeep, read [the persistent world guide](docs/emberdeep.md). Match the game world.ts and server spacetimedb/src/ember.ts and run both test suites.
+
+See [SmackTown](docs/smack-town.md) for the server simulation, presence lobbies and lifetime PvP kills.

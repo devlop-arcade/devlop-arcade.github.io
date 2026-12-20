@@ -41,7 +41,15 @@ export function leaderboard(
     for (const { b, g } of buttons)
       b.setAttribute("aria-pressed", String(g === selected));
     parent.querySelector(".labels span:last-child")!.textContent =
-      selected.id === "emberdeep" ? "Renown" : "Score";
+      selected.id === "emberdeep"
+        ? "Renown"
+        : selected.id === "smack-town"
+          ? "Lifetime kills"
+          : "Score";
+    const selectedButton = buttons.find(({ g }) => g === selected)?.b;
+    if (selectedButton && picker.scrollWidth > picker.clientWidth)
+      picker.scrollLeft =
+        selectedButton.offsetLeft - (picker as HTMLElement).offsetLeft - 10;
     rows.replaceChildren();
     for (const { rank, name, score } of scores) {
       const row = document.createElement("div");

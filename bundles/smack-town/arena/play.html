@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SmackTown</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/arcade.css">
+</head>
+<body>
+
+<!-- ============ LOGIN (first run) ============ -->
+<section id="screen-login" class="screen hidden">
+  <div class="panel narrow">
+    <div class="title-scene">
+      <h1 class="logo"><span class="logo-word">SMACK<span>TOWN</span><small class="logo-version"></small></span></h1>
+      <canvas id="login-preview" width="120" height="120" aria-hidden="true"></canvas>
+    </div>
+    <div class="registration">
+      <h2>Create fighter</h2>
+      <label class="field-label" for="login-name">Pick your fighter name</label>
+      <input id="login-name" type="text" maxlength="14" autocomplete="off"
+             placeholder="e.g. KnuckleDuke" spellcheck="false">
+      <p id="login-error" class="error hidden"></p>
+      <label class="field-label">Pick your color</label>
+      <div id="login-colors" class="color-grid"></div>
+      <button id="login-go" class="btn primary big">Enter SmackTown</button>
+      <div class="account-controls hidden" data-account>
+        <button type="button" class="btn ghost" data-account-action>Create account / Sign in</button>
+        <p class="hint" data-account-status role="status"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MAIN MENU ============ -->
+<section id="screen-menu" class="screen hidden">
+  <div class="panel narrow">
+    <header class="marquee"><h1 class="logo small"><span class="logo-word">SMACK<span>TOWN</span><small class="logo-version"></small></span></h1><span class="marquee-lines" aria-hidden="true"></span></header>
+    <div class="console-body">
+      <aside class="fighter-bay">
+        <div class="menu-char-row">
+          <button id="menu-char-prev" class="hat-arrow" aria-label="Previous character">◀</button>
+          <div id="menu-card" class="fighter-card" role="button" tabindex="0" aria-label="Edit this character" title="Tap to edit">
+            <canvas id="menu-preview" width="120" height="120"></canvas>
+            <div class="fighter-card-info">
+              <div id="menu-name" class="fighter-name"></div>
+              <div id="menu-loadout" class="fighter-loadout"></div>
+              <div id="menu-build" class="fighter-build"></div>
+            </div>
+            <span class="fighter-card-edit" aria-hidden="true">✏️</span>
+          </div>
+          <button id="menu-char-next" class="hat-arrow" aria-label="Next character">▶</button>
+        </div>
+        <button id="menu-builder" class="btn ghost">Edit Fighter &amp; Build</button>
+      </aside>
+      <div class="deck">
+        <nav class="deck-nav" aria-label="menu views">
+          <button type="button" aria-controls="menu-play" aria-pressed="true">Play</button>
+          <button type="button" aria-controls="menu-social" aria-pressed="false">Online</button>
+          <button type="button" aria-controls="menu-options" aria-pressed="false">Options</button>
+        </nav>
+        <div id="menu-play" class="deck-page">
+          <button id="menu-solo" class="mode-card"><span class="mode-kind">VS BOT</span><span class="mode-title">Practice</span></button>
+          <button id="menu-pve" class="mode-card"><span class="mode-kind">LAST TRAIN · CO-OP</span><span class="mode-title">Expedition</span></button>
+          <button id="menu-training" class="mode-card"><span class="mode-kind">SOLO</span><span class="mode-title">Training room</span></button>
+          <div class="join-row">
+            <input id="menu-code" type="text" maxlength="4" aria-label="Room code" placeholder="ROOM CODE" autocomplete="off" autocapitalize="characters"
+              spellcheck="false">
+            <button id="menu-join" class="btn primary">Join / Host</button>
+          </div>
+          <p class="join-hint">Enter a room code to join, or leave blank to host.</p>
+        </div>
+        <div id="menu-social" class="deck-page hidden">
+          <div id="menu-online" class="online-box">
+            <h3 class="section-title">Fighters online <span id="menu-online-count" class="hint"></span></h3>
+            <ul id="menu-online-list" class="roster online-list"></ul>
+            <p id="menu-online-empty" class="online-empty">Looking for fighters…</p>
+          </div>
+        </div>
+        <div id="menu-options" class="deck-page hidden">
+          <div class="account-controls hidden" data-account>
+            <button type="button" class="btn ghost" data-account-action>Create account / Sign in</button>
+            <p class="hint" data-account-status role="status"></p>
+          </div>
+          <button id="menu-settings" class="btn ghost">⚙️ Settings</button>
+          <button id="menu-install" class="btn ghost install hidden">📲 Install App</button>
+          <p id="install-hint" class="install-hint hidden">
+            On iPhone/iPad: tap <b>Share</b> <span class="share-glyph">⎋</span> then
+            <b>Add to Home Screen</b> to install.
+          </p>
+        </div>
+      </div>
+    </div>
+    <p id="menu-error" class="error hidden"></p>
+  </div>
+</section>
+
+<!-- ============ FIGHTER BUILDER ============ -->
+<section id="screen-builder" class="screen hidden">
+  <div class="panel wide">
+    <header class="builder-head">
+      <div class="builder-title">
+        <h2>Fighter Workshop</h2>
+        <div id="builder-editing" class="builder-editing"></div>
+      </div>
+      <div class="credits-pill">
+        <span id="builder-credits">0</span><span class="credits-label">cr left</span>
+      </div>
+    </header>
+    <div id="gear-tabs" class="gear-tabs">
+      <button class="gear-tab" data-gear="fighter">Fighter</button>
+      <button class="gear-tab" data-gear="hats">Hats</button>
+      <button class="gear-tab" data-gear="traits">Traits</button>
+      <button class="gear-tab" data-gear="weapons">
+        <span class="gt-icon">⚔️</span><span class="gt-name">Weapons</span><span class="gt-badge" id="gear-badge-weapons"></span>
+      </button>
+      <button class="gear-tab" data-gear="abilities">
+        <span class="gt-icon">✨</span><span class="gt-name">Abilities</span><span class="gt-badge" id="gear-badge-abilities"></span>
+      </button>
+      <button class="gear-tab" data-gear="augments">
+        <span class="gt-icon">🧬</span><span class="gt-name">Augments</span><span class="gt-badge" id="gear-badge-augments"></span>
+      </button>
+    </div>
+    <div class="builder-scroll">
+      <div id="gear-pane-fighter" class="gear-pane">
+        <p class="expedition-note">🌌 Expedition run — choose any build up to 1000 CR. Your saved character is untouched.</p>
+        <div class="builder-profile-only">
+          <h3 class="section-title">Fighter Name <span class="hint">how the town knows you</span></h3>
+          <input id="builder-name" type="text" maxlength="14" autocomplete="off" placeholder="e.g. KnuckleDuke" spellcheck="false">
+          <p id="builder-name-error" class="error hidden"></p>
+
+        </div>
+
+        <h3 class="section-title">Saved Builds <span class="hint">stash setups by nickname, tap to load</span></h3>
+        <div id="builder-loadouts" class="loadout-list"></div>
+        <div class="builder-profile-only">
+          <div class="loadout-save-row">
+            <input id="loadout-name" type="text" maxlength="16" placeholder="Nickname this build" autocomplete="off" spellcheck="false">
+            <button id="loadout-save" class="btn">💾 Save</button>
+          </div>
+          <p id="loadout-error" class="error hidden"></p>
+        </div>
+
+        <h3 class="section-title">Color</h3>
+        <div id="builder-colors" class="color-grid"></div>
+
+      </div>
+      <div id="gear-pane-hats" class="gear-pane hidden">
+        <h3 class="section-title">Hat <span class="hint">arrows swap hats from your library</span></h3>
+        <div class="builder-preview">
+          <button id="builder-hat-prev" class="hat-arrow" aria-label="Previous hat">◀</button>
+          <div class="builder-preview-fig">
+            <canvas id="builder-preview-canvas" width="140" height="140"></canvas>
+            <div id="builder-hat-label" class="hat-cycle-label">No hat</div>
+          </div>
+          <button id="builder-hat-next" class="hat-arrow" aria-label="Next hat">▶</button>
+        </div>
+        <button id="builder-hat-library" class="btn ghost">🎩 Hat Library</button>
+
+      </div>
+      <div id="gear-pane-traits" class="gear-pane hidden">
+        <h3 class="section-title">Traits <span class="hint">reach level 2 to buy a specialization</span></h3>
+        <div id="builder-stats"></div>
+
+      </div>
+      <div id="gear-pane-weapons" class="gear-pane">
+        <h3 class="section-title">Weapon <span class="hint">what your strong attack swings — carry one</span></h3>
+        <div id="builder-weapons" class="shop-grid"></div>
+      </div>
+      <div id="gear-pane-abilities" class="gear-pane hidden">
+        <h3 class="section-title">Abilities <span class="hint">equip up to two, then upgrade each slot</span></h3>
+        <div id="builder-abilities" class="shop-grid"></div>
+      </div>
+      <div id="gear-pane-augments" class="gear-pane hidden">
+        <h3 class="section-title">Augments <span class="hint">pick up to 5 passives</span></h3>
+        <div id="builder-augments" class="shop-grid"></div>
+      </div>
+    </div>
+    <footer class="builder-foot">
+      <button id="builder-back" class="btn ghost">Back</button>
+      <button id="builder-reset" class="btn ghost">Reset</button>
+      <button id="builder-save" class="btn primary">Save &amp; Back</button>
+    </footer>
+  </div>
+</section>
+
+<!-- ============ HAT STUDIO ============ -->
+<section id="screen-hat" class="screen hidden">
+  <div class="panel narrow hat-panel">
+    <h2 class="hat-head">Hat Studio</h2>
+    <p class="tagline hat-tag">draw in the box — your fighter wears it</p>
+    <canvas id="hat-canvas"></canvas>
+    <div id="hat-palette" class="hat-palette"></div>
+    <div class="hat-tools">
+      <button id="hat-eraser" class="btn tiny ghost">🧽 Eraser</button>
+      <button id="hat-clear"  class="btn tiny ghost">🗑 Clear</button>
+    </div>
+    <div class="hat-foot">
+      <button id="hat-cancel" class="btn ghost">Cancel</button>
+      <button id="hat-dup"    class="btn ghost">Save Copy</button>
+      <button id="hat-save"   class="btn primary">Save Hat</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ROOM LOBBY ============ -->
+<section id="screen-lobby" class="screen hidden">
+  <div class="voice-row">
+    <button id="lobby-voice" class="btn ghost voice">🎙 Join Voice</button>
+    <button id="lobby-voice-mute" class="btn ghost voice hidden" aria-label="Mute microphone">🔊</button>
+  </div>
+  <div class="panel narrow lobby-panel">
+    <h2>Room <span id="lobby-code" class="room-code"></span></h2>
+    <p class="tagline">share the code — friends hop straight in</p>
+    <div class="console-body">
+      <aside class="fighter-bay">
+        <div class="menu-char-row lobby-char-row">
+          <button id="lobby-char-prev" class="hat-arrow" aria-label="Previous character">◀</button>
+          <div id="lobby-card" class="fighter-card" role="button" tabindex="0" aria-label="Edit this character" title="Tap to edit">
+            <canvas id="lobby-preview" width="120" height="120"></canvas>
+            <div class="fighter-card-info">
+              <div id="lobby-name" class="fighter-name"></div>
+              <div id="lobby-loadout" class="fighter-loadout"></div>
+              <div id="lobby-build" class="fighter-build"></div>
+            </div>
+            <span class="fighter-card-edit" aria-hidden="true">✏️</span>
+          </div>
+          <button id="lobby-char-next" class="hat-arrow" aria-label="Next character">▶</button>
+        </div>
+        <button id="lobby-rejoin" class="btn primary big hidden">⚔️ Rejoin the Fight</button>
+        <button id="lobby-ready" class="btn primary big">I'm Ready</button>
+        <button id="lobby-start" class="btn primary big hidden">Start Fight</button>
+        <button id="lobby-edit" class="btn ghost">Edit Fighter &amp; Build</button>
+        <button id="lobby-leave" class="btn ghost">Leave Room</button>
+      </aside>
+      <div class="deck">
+        <nav class="deck-nav" aria-label="room views">
+          <button type="button" aria-controls="room-crew" aria-pressed="true">Roster</button>
+          <button type="button" aria-controls="room-vote" aria-pressed="false">Map vote</button>
+          <button type="button" aria-controls="room-invite" aria-pressed="false">Invites</button>
+        </nav>
+        <div id="room-crew" class="deck-page">
+          <div id="lobby-setup" class="battle-setup">
+            <label>Battle mode
+              <select id="lobby-mode">
+                <option value="ffa">Free-for-all</option>
+                <option value="teams">Teams</option>
+              </select>
+            </label>
+            <button type="button" id="lobby-add-bot" class="btn ghost">+ Add bot</button>
+          </div>
+          <ul id="lobby-roster" class="roster"></ul>
+          <p id="lobby-status" class="lobby-status"></p>
+        </div>
+        <div id="room-vote" class="deck-page hidden">
+          <h3 class="section-title">Map vote <span class="hint">pick a map or a size. The most votes win, with ties decided at random.</span></h3>
+          <div id="lobby-maps">
+            <div id="size-votes" class="map-grid"></div>
+            <div class="map-collections" role="group" aria-label="Map collection">
+              <button type="button" aria-controls="new-arenas" aria-pressed="true">New Maps</button>
+              <button type="button" aria-controls="legacy-arenas" aria-pressed="false">Legacy Maps</button>
+            </div>
+            <section id="new-arenas" aria-label="New Maps"></section>
+            <section id="legacy-arenas" aria-label="Legacy Maps" hidden></section>
+          </div>
+        </div>
+        <div id="room-invite" class="deck-page hidden">
+          <button id="lobby-invite" class="btn ghost invite">📨 Invite Friends</button>
+          <div id="lobby-online" class="online-box lobby-online-box">
+            <h3 class="section-title">Invite active fighters <span id="lobby-online-count" class="hint"></span></h3>
+            <ul id="lobby-online-list" class="roster online-list"></ul>
+            <p id="lobby-online-empty" class="online-empty">Looking for fighters…</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GAME ============ -->
+<section id="screen-game" class="screen hidden">
+  <canvas id="game-canvas"></canvas>
+  <div id="game-hud"></div>
+  <div id="touch-layer">
+    <div id="stick-zone"></div>
+    <div id="action-zone"></div>
+    <div id="stick-base" class="hidden"><div id="stick-knob"></div></div>
+    <button id="ability-btn-0" class="ability-btn hidden"><span class="ab-icon"></span><svg viewBox="0 0 40 40"><circle class="cd-ring" cx="20" cy="20" r="18"/></svg></button>
+    <button id="ability-btn-1" class="ability-btn hidden"><span class="ab-icon"></span><svg viewBox="0 0 40 40"><circle class="cd-ring" cx="20" cy="20" r="18"/></svg></button>
+  </div>
+  <div id="game-toast" class="hidden"></div>
+  <div id="game-credits" class="hidden">💰 <span id="game-credits-val">0</span> cr earned</div>
+  <div id="game-expedition" class="hidden"><b id="expedition-biome">Lantern Market</b><span id="expedition-progress"></span></div>
+  <button id="game-quit" class="btn tiny ghost">✕</button>
+  <button id="game-edit" class="btn tiny ghost hidden" aria-label="Edit your fighter">✏️</button>
+  <div id="game-help" class="hidden">
+    <div class="help-card">
+      <h3>How to fight</h3>
+      <p><b>Left side:</b> drag to move · flick <b>up</b> to jump · flick <b>down</b> to fast-fall / drop through</p>
+      <p><b>Right side:</b> <b>tap</b> for a quick attack aimed where you're moving · <b>swipe</b> for a strong attack in that direction (hold to charge it) — swipe <b>up</b> in the air to rise, <b>down</b> to spike!</p>
+      <p><b>Weapons:</b> your strong attack is your equipped weapon — bare fists smash, the sword lunge-slashes for big damage, magic fires knockback bursts that fly further the longer you charge (watch your mana!)</p>
+      <p><b>Dash attack:</b> tap while at full run to slide in swinging — big launch, but miss and you skid past wide open!</p>
+      <p><b>Duck &amp; roll:</b> hold <b>down</b> to guard · flick <b>sideways</b> while ducked to dodge-roll through attacks (costs guard)</p>
+      <p><b>Quick fall:</b> tap <b>down</b> mid-jump to cut it short — keep drifting as you drop and you'll land in a slick slide you can attack from!</p>
+      <p><b>Corner buttons:</b> your two abilities</p>
+      <p><b>Controller:</b> stick moves (hold <b>down</b> to duck) · <b>A</b> jump · <b>X</b> quick attack · <b>B/Y</b> smash · bumpers/triggers = abilities</p>
+      <p>Rack up their % — the higher it is, the further they fly. Knock them off to score!</p>
+      <button id="help-close" class="btn primary">Fight!</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section id="screen-results" class="screen hidden">
+  <div class="panel narrow">
+    <h2 id="results-title">Game Over</h2>
+    <div id="results-expedition" class="expedition-summary hidden"></div>
+    <ul id="results-list" class="roster"></ul>
+    <button id="results-again" class="btn primary big">Back to Lobby</button>
+    <button id="results-menu" class="btn ghost">Main Menu</button>
+  </div>
+</section>
+
+<!-- ============ HAT LIBRARY (modal) ============ -->
+<div id="hat-library" class="modal hidden">
+  <div class="modal-card">
+    <header class="modal-head">
+      <h2>Hat Library</h2>
+      <button id="hatlib-close" class="modal-close" aria-label="Close">✕</button>
+    </header>
+    <div class="hatlib-tabs">
+      <button id="hatlib-tab-mine" class="hatlib-tab on">My Hats</button>
+      <button id="hatlib-tab-town" class="hatlib-tab">🌍 Town Hats</button>
+    </div>
+    <div id="hatlib-mine" class="hatlib-body">
+      <p class="hatlib-hint">Tap a hat to wear it · ✏️ edit · ✕ delete</p>
+      <div id="hatlib-grid" class="hatlib-grid"></div>
+      <button id="hatlib-new" class="btn primary">✏️ Draw New Hat</button>
+    </div>
+    <div id="hatlib-town" class="hatlib-body hidden">
+      <p class="hatlib-hint">Hats fighters in town are showing off — tap 📋 to copy one into your library.</p>
+      <div id="hatlib-town-list" class="hatlib-town-list"></div>
+      <p id="hatlib-town-empty" class="hatlib-empty">Looking for town hats…</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SETTINGS (modal) ============ -->
+<div id="settings-modal" class="modal hidden">
+  <div class="modal-card settings-card">
+    <header class="modal-head">
+      <h2>Settings</h2>
+      <button id="settings-close" class="modal-close" aria-label="Close">✕</button>
+    </header>
+    <div class="settings-tabs">
+      <button class="settings-tab on" data-tab="sound">🔊 Sound</button>
+      <button class="settings-tab" data-tab="keyboard">⌨️ Keyboard</button>
+      <button class="settings-tab" data-tab="controller">🎮 Controller</button>
+      <button class="settings-tab" data-tab="touch">📱 Touch</button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-pane" data-pane="sound"></div>
+      <div class="settings-pane hidden" data-pane="keyboard"></div>
+      <div class="settings-pane hidden" data-pane="controller"></div>
+      <div class="settings-pane hidden" data-pane="touch"></div>
+    </div>
+    <footer class="settings-foot">
+      <button id="settings-restore-chars" class="btn ghost">🥊 Restore default fighters</button>
+      <button id="settings-reset" class="btn ghost">Reset to defaults</button>
+      <button id="settings-done" class="btn primary">Done</button>
+    </footer>
+  </div>
+</div>
+
+<div id="net-banner" class="hidden"></div>
+
+<button id="sfx-mute" aria-label="Toggle music">🎵</button>
+
+<script src="boot.js"></script></body>
+</html>

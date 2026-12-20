@@ -44,6 +44,7 @@ import RecordProgressReducer from "./record_progress_reducer";
 import RenameProfileReducer from "./rename_profile_reducer";
 import SendFrameReducer from "./send_frame_reducer";
 import SetNameReducer from "./set_name_reducer";
+import SmackReducer from "./smack_reducer";
 import TestPushReducer from "./test_push_reducer";
 import VentureReducer from "./venture_reducer";
 
@@ -57,14 +58,39 @@ import LeaderboardRow from "./leaderboard_table";
 import MyHeroesRow from "./my_heroes_table";
 import MyProfilesRow from "./my_profiles_table";
 import MyProgressRow from "./my_progress_table";
+import MySmackSeatsRow from "./my_smack_seats_table";
 import OutboxRow from "./outbox_table";
 import RealmStateRow from "./realm_state_table";
 import RosterRow from "./roster_table";
+import SmackRoomsRow from "./smack_rooms_table";
+import SmackVideoRow from "./smack_video_table";
 
 /** Type-only namespace exports for generated type groups. */
 
 /** The schema information for all tables in this module. This is defined the same was as the tables would have been defined in the server. */
 const tablesSchema = __schema({
+  smackRooms: __table({
+    name: 'smack_rooms',
+    indexes: [
+      { accessor: 'room', name: 'smack_rooms_room_idx_btree', algorithm: 'btree', columns: [
+        'room',
+      ] },
+    ],
+    constraints: [
+      { name: 'smack_rooms_room_key', constraint: 'unique', columns: ['room'] },
+    ],
+  }, SmackRoomsRow),
+  smackVideo: __table({
+    name: 'smack_video',
+    indexes: [
+      { accessor: 'room', name: 'smack_video_room_idx_btree', algorithm: 'btree', columns: [
+        'room',
+      ] },
+    ],
+    constraints: [
+      { name: 'smack_video_room_key', constraint: 'unique', columns: ['room'] },
+    ],
+  }, SmackVideoRow),
   activity: __table({
     name: 'activity',
     indexes: [
@@ -114,6 +140,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyProgressRow),
+  mySmackSeats: __table({
+    name: 'my_smack_seats',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MySmackSeatsRow),
   outbox: __table({
     name: 'outbox',
     indexes: [
@@ -149,6 +182,7 @@ const reducersSchema = __reducers(
   __reducerSchema("rename_profile", RenameProfileReducer),
   __reducerSchema("send_frame", SendFrameReducer),
   __reducerSchema("set_name", SetNameReducer),
+  __reducerSchema("smack", SmackReducer),
   __reducerSchema("test_push", TestPushReducer),
   __reducerSchema("venture", VentureReducer),
 );

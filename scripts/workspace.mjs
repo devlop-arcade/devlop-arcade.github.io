@@ -92,7 +92,10 @@ if (command === "setup") {
             " unchanged. Release pin: " +
             g.version,
         );
-      if (!existsSync(join(dir, "node_modules")))
+      if (
+        existsSync(join(dir, "package-lock.json")) &&
+        !existsSync(join(dir, "node_modules"))
+      )
         run(dir, "npm", "ci", "--ignore-scripts");
     }
   }

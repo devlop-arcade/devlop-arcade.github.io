@@ -116,6 +116,9 @@ export type MyProfiles = __Infer<typeof MyProfiles>;
 export const MyProgress = __t.object("MyProgress", {});
 export type MyProgress = __Infer<typeof MyProgress>;
 
+export const MySmackSeats = __t.object("MySmackSeats", {});
+export type MySmackSeats = __Infer<typeof MySmackSeats>;
+
 export const Outbox = __t.object("Outbox", {});
 export type Outbox = __Infer<typeof Outbox>;
 
@@ -197,6 +200,31 @@ export const Signals = __t.object("Signals", {
   sent: __t.u64(),
 });
 export type Signals = __Infer<typeof Signals>;
+
+export const SmackRooms = __t.object("SmackRooms", {
+  room: __t.u32(),
+  lobby: __t.string(),
+});
+export type SmackRooms = __Infer<typeof SmackRooms>;
+
+export const SmackSeat = __t.object("SmackSeat", {
+  connection: __t.connectionId(),
+  seat: __t.u32(),
+  room: __t.u32(),
+});
+export type SmackSeat = __Infer<typeof SmackSeat>;
+
+export const SmackSim = __t.object("SmackSim", {
+  room: __t.u32(),
+  state: __t.string(),
+});
+export type SmackSim = __Infer<typeof SmackSim>;
+
+export const SmackVideo = __t.object("SmackVideo", {
+  room: __t.u32(),
+  frame: __t.string(),
+});
+export type SmackVideo = __Infer<typeof SmackVideo>;
 
 export const Standing = __t.object("Standing", {
   game: __t.string(),

@@ -40,7 +40,7 @@ Select **Approved arcade release** in GitHub Actions and dispatch on main. The w
 
 The [Maincloud database](https://spacetimedb.com/devlop-arcade) uses SpacetimeAuth with email login enabled, anonymous login disabled, a public web client, authorization code with PKCE and exactly one callback at https://devlop-arcade.github.io/callback/. The OIDC session is kept in same-origin browser storage. Logout clears the local session and attempts to unsubscribe the current device. The identity provider may retain an SSO cookie. Expired sessions require another sign-in.
 
-Use the SpacetimeDB 2.19.0 CLI. After reviewing changes, run `spacetime publish --server maincloud -p spacetimedb devlop-arcade --delete-data=never`. After schema changes run `spacetime generate --lang typescript -o src/bindings -y` and check in the bindings. Tables are private. Connections heartbeat every 25 seconds and expire after 75 seconds with a 15-second sweep. Disconnects remove the tab immediately. A game tab takes priority over a lobby tab.
+Use the SpacetimeDB 2.19.0 CLI. After reviewing changes, run `spacetime publish --server maincloud -p spacetimedb devlop-arcade --delete-data=never`. After schema changes run `spacetime generate --lang typescript -o src/bindings -y` and check in the bindings. Private tables hold accounts, device subscriptions and simulation state. SmackTown lobby and video tables are public. Connections heartbeat every 25 seconds and expire after 75 seconds with a 15-second sweep. Disconnects remove the tab immediately. A game tab takes priority over a lobby tab.
 
 ### Push sender
 

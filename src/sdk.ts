@@ -2,6 +2,7 @@
 export type Snapshot = {
   readonly player: { readonly name: string } | null;
   readonly online: boolean;
+  readonly arena?: ReturnType<typeof import("./session").arenaState>;
   readonly world?: ReturnType<typeof import("./session").worldState>;
   readonly match: ReturnType<typeof import("./session").match>;
   readonly friends: readonly { readonly name: string; readonly game: string }[];
@@ -29,6 +30,12 @@ export function createSDK(
   const listeners = new Set<(state: Snapshot) => void>();
   const sdk = {
     gameId: id,
+    saveData: {
+      read: () => storage.getItem(prefix + "settings"),
+      save: (value: string) => {
+        if (value.length < 512000) storage.setItem(prefix + "settings", value);
+      },
+    },
     sendFrame,
     session: getState,
     signIn,

@@ -37,6 +37,19 @@
       "offline": false,
       "enabled": true,
       "bundle": "7784645a1072102e1b9e830bf3528d4fb7b061a416db7fc7a922a34d0b512418"
+    },
+    {
+      "id": "smack-town",
+      "name": "SmackTown",
+      "description": "Build a fighter. Join a brawl. Every PvP knockout counts.",
+      "repository": "devlop-arcade/smack-town",
+      "path": "/smack-town/",
+      "version": "9c8eaf1c30b89ed9b18b67c9581d88538abe0411",
+      "maxPlayers": 8,
+      "maxScore": 4294967295,
+      "offline": false,
+      "enabled": true,
+      "bundle": "af8df0faaa23a678844d5194b1eadd184ab465f62f4e20cf6b8fb1d143654d9c"
     }
   ]
 }

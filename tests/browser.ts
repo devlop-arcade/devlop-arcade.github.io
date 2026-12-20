@@ -1,3 +1,4 @@
+import {smackBrowser} from "./smack";
 import { worldBrowser } from "./ember";
 import { chromium, expect } from "@playwright/test";
 import { createServer } from "vite";
@@ -67,6 +68,7 @@ export async function browserCheck(
     await expect(
       b.locator(".friend").filter({ hasNotText: "Bob" }),
     ).toContainText("Apple");
+    await smackBrowser(a,b,browser);
     await worldBrowser(a, b, browser);
     const tab = await a.context().newPage();
     await tab.goto("/whack-a-mole/");

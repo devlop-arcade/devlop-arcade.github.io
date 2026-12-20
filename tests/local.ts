@@ -20,6 +20,7 @@ mkdirSync(path + "/src", { recursive: true });
 for (const f of ["package.json", "tsconfig.json"])
   copyFileSync("spacetimedb/" + f, path + "/" + f);
 copyFileSync("spacetimedb/src/ember.ts", path + "/src/ember.ts");
+copyFileSync("spacetimedb/src/smack.js", path + "/src/smack.js");
 const production = readFileSync("spacetimedb/src/index.ts", "utf8").replace(
   "../../games.json",
   "../games.json",
@@ -68,6 +69,8 @@ const connect = (token: string) =>
             tables.leaderboard,
             tables.activity,
             tables.frames,
+            tables.smackRooms,
+            tables.smackVideo,
             tables.myHeroes,
             tables.explorers,
             tables.realmState,
@@ -192,6 +195,66 @@ await wait(() => w.db.frames.count() === 0n);
 await a.reducers.playAs({ slot: 0, game: "" });
 await b.reducers.playAs({ slot: 0, game: "" });
 console.log("Public watch, authenticated join, full room and teardown passed");
+{
+  const game = "smack-town";
+  await a.reducers.playAs({ game, slot: avery });
+  await b.reducers.playAs({ game, slot: 0 });
+  const act = (c: DbConnection, op: string, body = {}) =>
+    c.reducers.smack({
+      slot: c === a ? avery : 0,
+      op,
+      body: JSON.stringify(body),
+    });
+  await assert.rejects(
+    a.reducers.recordProgress({ slot: avery, game, points: 999, badge: "" }),
+  );
+  await assert.rejects(act(a, "kill", { id: "Bob" }));
+  await act(a, "enter", { name: "Spoof" });
+  const room = [...a.db.smackRooms.iter()][0].room;
+  await b.reducers.joinMatch({ room, slot: 0 });
+  await act(b, "enter");
+  await assert.rejects(act(b, "start"));
+  await act(a, "vote", { map: "flatlands" });
+  await act(a, "ready", { ready: true });
+  await act(b, "ready", { ready: true });
+  await act(a, "start");
+  // Use the normal input path. Cross the flat stage, hit the other
+  // fighter, and have them continue moving beyond the edge.
+  for (let seq = 1; seq < 170; seq++) {
+    const [one, two] = JSON.parse(a.db.smackVideo.room.find(room)!.frame).f;
+    if (two[7] < 4) break;
+    const gap = two[1] - one[1];
+    await act(a, "input", {
+      round: 1,
+      seq,
+      inp: {
+        mx: gap > 82 && one[1] < 380 ? 1 : 0,
+        my: 0,
+        atk: gap < 140 ? { dx: 1, dy: 0, kind: "swipe" } : null,
+      },
+    });
+    if (two[32])
+      await act(b, "input", { round: 1, seq, inp: { mx: 1, drop: true } });
+    await new Promise((r) => setTimeout(r, 35));
+  }
+  await wait(() =>
+    [...w.db.leaderboard.iter()].some(
+      (p) => p.game === game && p.name === "Avery" && p.score === 1,
+    ),
+  );
+  await act(a, "leave");
+  await a.reducers.playAs({ game: "", slot: 0 });
+  await b.reducers.playAs({ game: "", slot: 0 });
+  assert.equal(
+    [...a.db.myProgress.iter()].find((p) => p.game === game && p.slot === avery)
+      ?.best,
+    1,
+  );
+  assert.equal(a.db.smackRooms.count(), 0n);
+  console.log(
+    "SmackTown server combat, family lifetime kill, forged result rejection and teardown passed",
+  );
+}
 const sub = {
   endpoint: "https://web.push.apple.com/fixture",
   auth: "a".repeat(22),

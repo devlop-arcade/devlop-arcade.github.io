@@ -16,6 +16,7 @@ import RecordProgressReducer from "../record_progress_reducer";
 import RenameProfileReducer from "../rename_profile_reducer";
 import SendFrameReducer from "../send_frame_reducer";
 import SetNameReducer from "../set_name_reducer";
+import SmackReducer from "../smack_reducer";
 import TestPushReducer from "../test_push_reducer";
 import VentureReducer from "../venture_reducer";
 
@@ -29,6 +30,7 @@ export type RecordProgressParams = __Infer<typeof RecordProgressReducer>;
 export type RenameProfileParams = __Infer<typeof RenameProfileReducer>;
 export type SendFrameParams = __Infer<typeof SendFrameReducer>;
 export type SetNameParams = __Infer<typeof SetNameReducer>;
+export type SmackParams = __Infer<typeof SmackReducer>;
 export type TestPushParams = __Infer<typeof TestPushReducer>;
 export type VentureParams = __Infer<typeof VentureReducer>;
 

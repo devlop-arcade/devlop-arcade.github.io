@@ -41,6 +41,8 @@ import {
   joining,
   boardReady,
   worldState,
+  arenaState,
+  smackLobby,
 } from "./session";
 import { supported, subscription, setNotifications } from "./push";
 const icons = () =>
@@ -250,6 +252,7 @@ function snapshot() {
   return {
     match: match(),
     world: worldState(),
+    arena: arenaState(),
     player: me() ? { name: me()!.name } : null,
     online: ready && navigator.onLine,
     friends: players
@@ -283,7 +286,7 @@ async function startGame() {
 if (path === "/") {
   const first = games[0];
   article.innerHTML = `<section class="hero"><div class="land">${first.hero}</div><div class="pitch"><span class="badge">${icon("star")} Featured game</span><h1>${first.name}</h1><p>${first.description}</p><a class="play arc-cta" href="${first.path}">${icon("play")}Play now</a></div></section>
- <section id="rankings"></section><div class="heading"><h2>Your games</h2><a href="/games/">View all ${icon("arrow-right")}</a></div>${grid}`;
+ <div id="live-fights"></div><section id="rankings"></section><div class="heading"><h2>Your games</h2><a href="/games/">View all ${icon("arrow-right")}</a></div>${grid}`;
 } else if (path === "/games/") article.innerHTML = "<h2>Games</h2>" + grid;
 else if (game) {
   article.innerHTML = `<a class="back" href="/games/">${icon("chevron-left")} Games</a><div class="game-layout" data-game="${game.id}"><div id="board"></div><section id="rankings"></section></div>`;
@@ -317,6 +320,32 @@ function update() {
       ". Friends and account changes need a connection.";
   $("#account span").textContent =
     me()?.name || (signed ? "Account" : "Sign in");
+  const fights = $("#live-fights");
+  if (fights) {
+    fights.replaceChildren();
+    const spec = games.find((g) => g.id === "smack-town");
+    if (spec)
+      for (const host of others.filter(
+        (p) => p.game === spec.id && p.room === p.seat && smackLobby(p.room),
+      )) {
+        const row = document.createElement("div");
+        row.className = "friend";
+        const title = document.createElement("strong");
+        title.textContent = host.name + " · SmackTown";
+        row.append(title);
+        const size = activity.filter((p) => p.room === host.room).length;
+        row.append(size + "/" + spec.maxPlayers + " fighters");
+        for (const action of size < spec.maxPlayers
+          ? ["Watch", "Join"]
+          : ["Watch"]) {
+          const a = document.createElement("a");
+          a.textContent = action;
+          a.href = spec.path + "#" + action.toLowerCase() + "/" + host.room;
+          row.append(a);
+        }
+        fights.append(row);
+      }
+  }
   $("#count").textContent = others.length ? String(others.length) : "";
   $("#account").setAttribute(
     "aria-label",
@@ -348,7 +377,7 @@ function update() {
       label.textContent = p.name;
       const spec = games.find((g) => g.id === p.game);
       row.append(label, spec?.name ?? "In the lobby");
-      if (spec && p.room) {
+      if (spec && p.room && (spec.id !== "smack-town" || smackLobby(p.room))) {
         const action = (text: string) => {
           const link = document.createElement("a");
           link.href = spec.path + "#" + text.toLowerCase() + "/" + p.room;

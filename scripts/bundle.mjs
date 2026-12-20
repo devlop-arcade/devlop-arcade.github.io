@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  statSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  mkdirSync,
+} from "node:fs";
 import { join } from "node:path";
 import { folder, hub } from "./registry.mjs";
 
@@ -9,8 +15,14 @@ export function bundleDir(game) {
 export function digest(game) {
   const hash = createHash("sha256").update(game.id).update(game.version);
   const dir = bundleDir(game);
-  for (const file of readdirSync(dir).sort()) {
-    if (!/^[a-zA-Z0-9_-]+\.(css|js)$/.test(file))
+  for (const file of readdirSync(dir, { recursive: true }).sort()) {
+    if (statSync(join(dir, file)).isDirectory()) continue;
+    const asset =
+      game.id === "smack-town" &&
+      /^arena\/[a-zA-Z0-9_ \-\/]+\.(webp|m4a|mp3|ttf|css|js|html|txt)$/.test(
+        file,
+      );
+    if (!asset && !/^[a-zA-Z0-9_-]+\.(css|js)$/.test(file))
       throw Error("Only browser modules and CSS are accepted");
     hash.update(file).update(
       createHash("sha256")
@@ -56,5 +68,10 @@ export async function bundle(game) {
     join(outDir, "game.js"),
     'import "./style.css";export {mount} from "./play.js";\n',
   );
+  if (game.id === "smack-town") {
+    const { client, engine } = await import("./smack.mjs");
+    await client(join(outDir, "arena"));
+    await engine();
+  }
   return digest(game);
 }

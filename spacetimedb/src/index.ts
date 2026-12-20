@@ -1,3 +1,4 @@
+import { emptyRoom, fight } from "./smack.js";
 import { act, create, near, maxHp, type Hero, type World } from "./ember";
 import {
   schema,
@@ -95,9 +96,21 @@ const adventurers = table(
   },
 );
 const realms = table({}, { id: t.u32().primaryKey(), data: t.string() });
+const smackRooms = table(
+  { public: true },
+  { room: t.u32().primaryKey(), lobby: t.string() },
+);
+const smackVideo = table(
+  { public: true },
+  { room: t.u32().primaryKey(), frame: t.string() },
+);
+const smackSim = table({}, { room: t.u32().primaryKey(), state: t.string() });
 const db = schema(
   {
     profiles,
+    smackRooms,
+    smackVideo,
+    smackSim,
     adventurers,
     realms,
     family,
@@ -401,6 +414,7 @@ export const recordProgress = db.reducer(
     const spec = catalog.games.find((g) => g.id === game && g.enabled);
     if (
       game === "emberdeep" ||
+      game === "smack-town" ||
       !spec ||
       session.game !== game ||
       points > spec.maxScore
@@ -485,6 +499,14 @@ function exitSeat(
     ctx.db.signals.seat.delete(seat.id);
     ctx.db.seats.delete(seat);
   }
+  if (!current.host) {
+    ctx.db.smackRooms.room.delete(current.id);
+    ctx.db.smackVideo.room.delete(current.id);
+    ctx.db.smackSim.room.delete(current.id);
+  } else if (ctx.db.smackRooms.room.find(current.host)) {
+    // A disconnect forfeits a seat but can never award a kill.
+    updateArena(ctx, current.host, current.id, "", "leave", {});
+  }
   if (!current.host)
     for (const seat of [...ctx.db.seats.host.filter(current.id)]) drop(seat);
   drop(current);
@@ -499,6 +521,8 @@ export const joinMatch = db.reducer(
     if (!leader || leader.game !== player.game)
       throw new SenderError("Wrong game");
     const spec = catalog.games.find((g) => g.id === player.game && g.enabled);
+    if (player.game === "smack-town" && !ctx.db.smackRooms.room.find(room))
+      throw new SenderError("No open lobby");
     if (player.game === "emberdeep")
       throw new SenderError("Enter the shared world directly");
     if (!spec || spec.maxPlayers < 2)
@@ -530,6 +554,7 @@ export const sendFrame = db.reducer(
       !seat ||
       !session.game ||
       session.game === "emberdeep" ||
+      session.game === "smack-town" ||
       values.length > 64
     )
       throw new SenderError("Invalid game frame");
@@ -773,5 +798,128 @@ export const explorers = db.view(
         });
     }
     return result;
+  },
+);
+
+function updateArena(
+  ctx: Context,
+  room: number,
+  seat: number,
+  name: string,
+  op: string,
+  data: unknown,
+) {
+  const lobby = ctx.db.smackRooms.room.find(room);
+  if (!lobby && (op !== "enter" || room !== seat))
+    throw new SenderError("Lobby closed");
+  const record = lobby ? JSON.parse(lobby.lobby) : emptyRoom("p" + seat);
+  const state = ctx.db.smackSim.room.find(room);
+  const output = fight(
+    record,
+    state?.state || "",
+    "p" + seat,
+    name,
+    op,
+    data,
+    Number(ctx.timestamp.microsSinceUnixEpoch),
+  );
+  if (!output) return;
+  if (output.changed) {
+    const row = { room, lobby: JSON.stringify(record) };
+    if (lobby) ctx.db.smackRooms.room.update(row);
+    else ctx.db.smackRooms.insert(row);
+  }
+  if (output.stored) {
+    const row = { room, state: output.stored };
+    if (state) ctx.db.smackSim.room.update(row);
+    else ctx.db.smackSim.insert(row);
+  }
+  if (output.frame) {
+    const row = { room, frame: output.frame };
+    if (ctx.db.smackVideo.room.find(room)) ctx.db.smackVideo.room.update(row);
+    else ctx.db.smackVideo.insert(row);
+  }
+  function participant(fid: string) {
+    const seat = ctx.db.seats.id.find(Number(fid.slice(1)));
+    if (!seat || (seat.host || seat.id) !== room) return;
+    const session = ctx.db.sessions.connection.find(seat.connection);
+    if (!session || session.game !== "smack-town") return;
+    return {
+      owner: session.id,
+      slot: ctx.db.selections.connection.find(seat.connection)?.slot ?? 0,
+    };
+  }
+  for (const [killer, defeated] of output.kills) {
+    const a = participant(killer),
+      v = participant(defeated);
+    if (!a || !v || (a.owner.isEqual(v.owner) && a.slot === v.slot)) continue;
+    const game = "smack-town",
+      key = a.owner.toHexString() + "/" + a.slot + "/" + game;
+    const old = ctx.db.progress.key.find(key);
+    if (old)
+      ctx.db.progress.key.update({
+        ...old,
+        best: Math.min(4294967295, old.best + 1),
+      });
+    else ctx.db.progress.insert({ key, ...a, game, best: 1, badges: [] });
+  }
+}
+export const smack = db.reducer(
+  { slot: t.u32(), op: t.string(), body: t.string() },
+  (ctx, { slot, op, body }) => {
+    const session = current(ctx, slot),
+      seat = ctx.db.seats.connection.find(session.connection);
+    if (
+      !seat ||
+      session.game !== "smack-town" ||
+      body.length > (op === "input" ? 900 : 5500) ||
+      op.length > 10
+    )
+      throw new SenderError("Invalid arena request");
+    if (op === "leave") {
+      exitSeat(ctx, session.connection);
+      visit(ctx, "smack-town", slot);
+      return;
+    }
+    const name = slot
+      ? requireProfile(ctx, slot).name
+      : ctx.db.profiles.id.find(ctx.sender)!.name;
+    try {
+      updateArena(
+        ctx,
+        seat.host || seat.id,
+        seat.id,
+        name,
+        op,
+        JSON.parse(body),
+      );
+    } catch (e) {
+      throw new SenderError(e instanceof Error ? e.message : "Invalid command");
+    }
+  },
+);
+
+export const mySmackSeats = db.view(
+  { public: true },
+  t.array(
+    t.object("SmackSeat", {
+      connection: t.connectionId(),
+      seat: t.u32(),
+      room: t.u32(),
+    }),
+  ),
+  (ctx) => {
+    const rows = [];
+    for (const tab of ctx.db.sessions.id.filter(ctx.sender)) {
+      if (tab.game !== "smack-town") continue;
+      const seat = ctx.db.seats.connection.find(tab.connection);
+      if (seat)
+        rows.push({
+          connection: tab.connection,
+          seat: seat.id,
+          room: seat.host || seat.id,
+        });
+    }
+    return rows;
   },
 );

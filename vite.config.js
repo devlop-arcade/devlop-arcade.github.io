@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 import {
   mkdirSync,
   copyFileSync,
+  cpSync,
   writeFileSync,
   readFileSync,
   readdirSync,
@@ -38,6 +39,31 @@ export default defineConfig(({ command, isPreview }) => {
     plugins: [
       {
         name: "arcade-catalog",
+        configureServer(server) {
+          // Serve the self-contained sandbox without injecting Vite's module client.
+          const serveArena = (req, res, next) => {
+            const file = req.url.split("?")[0];
+            if (/^\/fonts\/[a-z0-9-]+\.ttf$/.test(file)) {
+              res.setHeader("Access-Control-Allow-Origin", "*");
+              res.setHeader("Content-Type", "font/ttf");
+              res.end(readFileSync("bundles/smack-town/arena" + file));
+              return;
+            }
+            if (!["/play.html", "/client.js", "/boot.js"].includes(file))
+              return next();
+            res.setHeader(
+              "Content-Type",
+              file.endsWith("html") ? "text/html" : "text/javascript",
+            );
+            res.end(readFileSync("bundles/smack-town/arena" + file));
+          };
+          server.middlewares.use((req, res, next) => {
+            if (req.url.startsWith("/smack-town/arena/"))
+              req.url = "/bundles" + req.url;
+            next();
+          });
+          server.middlewares.use("/bundles/smack-town/arena", serveArena);
+        },
         resolveId(id) {
           if (id === "./kit/pixels.js") return resolve("kit/pixels.js");
           if (id === "virtual:games") return "\0virtual:games";
@@ -60,9 +86,17 @@ export default defineConfig(({ command, isPreview }) => {
             mkdirSync("dist/" + route, { recursive: true });
             copyFileSync("dist/index.html", "dist/" + route + "/index.html");
           }
+          const fighter = games.find((g) => g.id === "smack-town");
+          if (fighter)
+            cpSync(
+              resolve(verifyBundle(fighter), "arena"),
+              resolve("dist/smack-town/arena"),
+              { recursive: true },
+            );
           const files = readdirSync("dist", { recursive: true }).filter(
             (p) =>
               statSync("dist/" + p).isFile() &&
+              !p.startsWith("smack-town/arena/") &&
               !p.endsWith(".html") &&
               p !== "sw.js",
           );
