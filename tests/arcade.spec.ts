@@ -218,3 +218,36 @@ test("Emberdeep touch movement, loot and fishing at the ferry", async ({
   await expect(page.locator(".ed-note")).toContainText(/Hooked|got away/);
   await context.close();
 });
+
+test("Emberdeep interior travel, personal clue, return and reload by touch", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    baseURL: "http://127.0.0.1:4180",
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/emberdeep/");
+  await page.getByText("Try solo").tap();
+  await page.getByRole("button", { name: /Visit Copper Kettle/ }).tap();
+  await expect(page.locator(".ed-location")).toContainText("Copper Kettle");
+  await page.getByRole("button", { name: /Find Pepper/ }).tap();
+  await expect(page.locator(".ed-tale")).toContainText("Pepper’s tag");
+  await page.reload();
+  await expect(page.locator(".ed-location")).toContainText("Copper Kettle");
+  await expect(page.locator(".ed-tale")).toContainText("Pepper’s tag");
+  await page.getByRole("button", { name: /Step outside/ }).tap();
+  await page.getByRole("button", { name: /Visit Tide Archive/ }).tap();
+  await page.getByRole("button", { name: /Examine the painted tide/ }).tap();
+  await expect(page.locator(".ed-note")).toContainText("Hush Foundry opens");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  expect(errors).toEqual([]);
+  await page.close();
+});

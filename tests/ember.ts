@@ -169,6 +169,34 @@ export async function worldBrowser(a: Page, b: Page, browser: Browser) {
     .click();
   await expect(guest.locator(".ed-note")).toContainText("Watching Apple");
   await expect(guest.locator(".ed button")).toHaveCount(0);
+  await a.getByRole("button", { name: /Visit Copper Kettle/ }).click();
+  await expect(guest.locator(".ed-location")).toContainText("Copper Kettle", {
+    timeout: 8000,
+  });
+  await b.getByRole("button", { name: /Follow to Copper Kettle/ }).click();
+  await expect(b.locator(".ed-location")).toContainText("Copper Kettle", {
+    timeout: 8000,
+  });
+  await a.getByRole("button", { name: /Find Pepper/ }).click();
+  await expect(a.locator(".ed-tale")).toContainText("Pepper’s tag");
+  await expect(b.locator(".ed-tale")).toContainText("A sailor’s cat");
+  await expect(guest.locator(".ed button")).toHaveCount(0);
+  for (const p of [a, b]) {
+    await p.getByRole("button", { name: /Step outside/ }).click();
+    await expect(p.locator(".ed-location")).toContainText("Hearthwick");
+  }
+  await a.getByRole("button", { name: /Visit Tide Archive/ }).click();
+  await a.getByRole("button", { name: /Examine the painted tide/ }).click();
+  await expect(b.getByRole("button", { name: /^Hush Foundry/ })).toBeVisible({
+    timeout: 8000,
+  });
+  await expect(b.locator(".ed-tale")).toContainText("A sailor’s cat");
+  await a.getByRole("button", { name: /Step outside/ }).click();
+  await expect(a.locator(".ed-location")).toContainText("Hearthwick");
+  await b.getByRole("button", { name: "Players", exact: true }).click();
+  console.log(
+    "Shared inn, guest view, private clues and persistent foundry door passed",
+  );
   await a.getByText(/Moss Vault · Easy/).click();
   await a.getByText("Enter dungeon").click();
   await expect(guest.locator(".ed-note")).toContainText("Moss Vault");

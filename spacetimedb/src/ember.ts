@@ -7,8 +7,13 @@ export const places = [
   "Willowmere",
   "Coppersong Vale",
   "Frostfell",
+  "Copper Kettle",
+  "Tide Archive",
+  "Hush Foundry",
 ];
-export const danger = (z: number) => (z >= 4 ? z - 3 : z);
+export const interior = (z: number) => z >= 7;
+export const buildings = "789";
+export const danger = (z: number) => (interior(z) ? 0 : z >= 4 ? z - 3 : z);
 export const outdoors = (z: number) => !z || z >= 4;
 export const gates = "123456";
 export const dayLength = 12 * 60 * 1000;
@@ -159,9 +164,30 @@ export function restore(h: Hero) {
   h.parried ??= -1;
   h.guardUntil ??= 0;
   h.bearing ??= h.face;
+  h.bellClue ??= 0;
+  h.gift ??= false;
+  h.supper ??= -1;
+  h.inscriptions ??= [0, 0, 0, 0];
+  h.attuned ??= -1;
+  if (!h.village && !h.z && townWall(h.x, h.y)) warp(h, 0);
+  h.village = true;
   return h;
 }
 export const jobs: Record<string, string> = {
+  "7": places[7],
+  "8": places[8],
+  "9": places[9],
+  p: "Pip · Lamplighter",
+  f: "Marn · Post rider",
+  k: "Pepper the cat",
+  J: "Vela · Innkeeper",
+  t: "Ship’s log",
+  m: "Painted tide",
+  w: "Letter in a bottle",
+  Y: "Orris · Keeper",
+  a: "The thirteenth bell",
+  n: "Engraving bench",
+  e: "Cast maker’s plaque",
   "4": places[4],
   "5": places[5],
   "6": places[6],
@@ -208,8 +234,10 @@ export const bosses = [
 ];
 export type Point = { x: number; y: number };
 export type Site = Point & { c: string; id: number };
-export const span = (z: number) => (z === 0 ? 740 : z < 4 ? 1024 : 1560);
-export const depth = (z: number) => (z === 0 ? 590 : z < 4 ? 820 : 1170);
+export const span = (z: number) =>
+  interior(z) ? 480 : z === 0 ? 740 : z < 4 ? 1024 : 1560;
+export const depth = (z: number) =>
+  interior(z) ? 320 : z === 0 ? 590 : z < 4 ? 820 : 1170;
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 export const river = (z: number, y: number) =>
@@ -222,7 +250,7 @@ export const bridges = (z: number) => [
 export const crossing = (z: number, y: number) =>
   bridges(z).some((k) => Math.abs(k - y) <= 20);
 export const water = (z: number, x: number, y: number) =>
-  !!z && Math.abs(x - river(z, y)) < 31 && !crossing(z, y);
+  !!z && !interior(z) && Math.abs(x - river(z, y)) < 31 && !crossing(z, y);
 export const roads = (z: number, x: number, y: number) => {
   if (!z)
     return Math.min(
@@ -362,6 +390,31 @@ export function stone(w: World, z: number, x: number, y: number, now: number) {
       (inside(door, x, y) && !unlocked(w, z, now)))
   );
 }
+// Clip the segment to each solid rectangle, including corner grazes.
+export function crossesWall(
+  a: Point,
+  b: Point,
+  [x, y, width, height]: Wall,
+  margin = 0,
+) {
+  let lo = 0,
+    hi = 1;
+  for (const [v, d, min, max] of [
+    [a.x, b.x - a.x, x - margin, x + width + margin],
+    [a.y, b.y - a.y, y - margin, y + height + margin],
+  ]) {
+    if (!d) {
+      if (v < min || v > max) return false;
+      continue;
+    }
+    const l = (min - v) / d,
+      r = (max - v) / d;
+    lo = Math.max(lo, Math.min(l, r));
+    hi = Math.min(hi, Math.max(l, r));
+    if (lo > hi) return false;
+  }
+  return true;
+}
 export function inSight(
   w: World,
   z: number,
@@ -371,28 +424,137 @@ export function inSight(
   margin = 0,
 ) {
   if (outdoors(z)) return true;
-  // Clip the segment to each solid rectangle, including corner grazes.
-  const crosses = ([x, y, width, height]: Wall) => {
-    let lo = 0,
-      hi = 1;
-    for (const [v, d, min, max] of [
-      [a.x, b.x - a.x, x - margin, x + width + margin],
-      [a.y, b.y - a.y, y - margin, y + height + margin],
-    ]) {
-      if (!d) {
-        if (v < min || v > max) return false;
-        continue;
-      }
-      const l = (min - v) / d,
-        r = (max - v) / d;
-      lo = Math.max(lo, Math.min(l, r));
-      hi = Math.min(hi, Math.max(l, r));
-      if (lo > hi) return false;
-    }
-    return true;
-  };
+  const crosses = (wall: Wall) => crossesWall(a, b, wall, margin);
   return !walls[z].some(crosses) && (unlocked(w, z, now) || !crosses(door));
 }
+// Hearthwick and the three walk-in buildings. Numeric site IDs are append-only.
+export const thresholds: [number, number][] = [
+  [438, 194],
+  [584, 318],
+  [299, 464],
+];
+export const furniture: Record<number, Wall[]> = {
+  7: [
+    [42, 204, 94, 22],
+    [344, 204, 94, 22],
+    [326, 110, 120, 18],
+  ],
+  8: [
+    [44, 173, 79, 22],
+    [362, 174, 74, 23],
+    [204, 118, 72, 17],
+  ],
+  9: [
+    [45, 170, 64, 28],
+    [343, 147, 87, 23],
+    [194, 114, 92, 17],
+  ],
+};
+export const townWall = (x: number, y: number) =>
+  thresholds.some(
+    ([u, v]) => Math.abs(x - u) < 35 && y >= v - 40 && y <= v + 2,
+  );
+export const residents: Record<string, [number, number][]> = {
+  p: [
+    [347, 247],
+    [329, 215],
+    [332, 176],
+    [383, 162],
+    [379, 214],
+  ],
+  f: [
+    [443, 338],
+    [452, 378],
+    [530, 382],
+    [538, 325],
+    [493, 326],
+  ],
+  k: [
+    [162, 156],
+    [216, 167],
+    [278, 146],
+    [295, 184],
+    [174, 177],
+  ],
+  Y: [
+    [157, 128],
+    [149, 200],
+    [254, 221],
+    [321, 203],
+    [317, 130],
+    [309, 100],
+    [161, 100],
+  ],
+};
+export function stroll(c: string, now: number) {
+  const path = residents[c];
+  if (!path) return;
+  const length = c === "k" ? 5700 : 6900;
+  const clock = now + 173 * c.charCodeAt(0);
+  const index = Math.floor(clock / length) % path.length;
+  const [x, y] = path[index],
+    [u, v] = path[(index + 1) % path.length];
+  const part = Math.max(0, ((clock % length) / length - 0.44) / 0.56);
+  return {
+    x: Math.round(x + (u - x) * part),
+    y: Math.round(y + (v - y) * part),
+    walking: part > 0,
+    west: u < x,
+  };
+}
+export const bellParts = [
+  { key: "wood", cost: 2, name: "Yoke" },
+  { key: "ore", cost: 2, name: "Clapper" },
+  { key: "scrap", cost: 1, name: "Chain" },
+] as const;
+export const bellReady = (w: World) => w.chime?.hp === 7;
+export const sigils = [
+  {
+    name: "Hearthsteel",
+    item: "Blade",
+    hue: "#ffad62",
+    detail: "Your third blade hit restores 3 or 6 HP.",
+  },
+  {
+    name: "Stormcoil",
+    item: "Staff",
+    hue: "#81ecff",
+    detail: "Bolts strike for 2 or 4 extra damage.",
+  },
+  {
+    name: "Tailwind",
+    item: "Boots",
+    hue: "#95f9b1",
+    detail: "Roll again after 0.85 or 0.65 seconds.",
+  },
+  {
+    name: "Heartwood",
+    item: "Ring",
+    hue: "#eca2ed",
+    detail: "A successful parry restores 3 or 6 HP.",
+  },
+];
+export function priceOfSigil(h: Hero, i: number) {
+  const rank = h.inscriptions[i];
+  return rank === 2
+    ? "Mastered"
+    : rank === 1
+      ? "1 relic + 6 scrap"
+      : h.inscriptions.some(Boolean)
+        ? "5 coins + 3 scrap"
+        : "Free";
+}
+export function power(h: Hero, i: number) {
+  if (h.attuned !== i) return 0;
+  const equipped = [
+    !h.magic,
+    h.magic && h.pack.staff,
+    h.spring && h.pack.boots,
+    h.mend && h.pack.ring,
+  ];
+  return equipped[i] ? h.inscriptions[i] : 0;
+}
+export const rollTime = (h: Hero) => 1050 - 200 * power(h, 2);
 function build(z: number) {
   const a: Site[] = [];
   const put = (c: string, x: number, y: number) =>
@@ -438,6 +600,27 @@ function build(z: number) {
       [271, 534],
     ])
       put("T", x, y);
+    thresholds.forEach(([x, y], i) => put(String(7 + i), x, y));
+    for (const c of ["p", "f"]) put(c, ...residents[c][0]);
+    return a;
+  }
+  if (interior(z)) {
+    put("E", 240, 292);
+    if (z === 7) {
+      put("k", ...residents.k[0]);
+      put("J", 380, 135);
+      put("t", 88, 161);
+    }
+    if (z === 8) {
+      put("m", 240, 143);
+      put("Y", ...residents.Y[0]);
+      put("w", 391, 205);
+    }
+    if (z === 9) {
+      put("a", 240, 139);
+      put("n", 386, 181);
+      put("e", 77, 212);
+    }
     return a;
   }
   const W = span(z),
@@ -549,7 +732,11 @@ export const sites = places.map((_, z) => build(z));
 export const locate = (z: number, c: string) =>
   sites[z].findIndex((a) => a.c === c);
 export const spawn = (z: number) =>
-  z ? { x: 121, y: bridges(z)[1] } : { x: 356, y: 307 };
+  interior(z)
+    ? { x: 240, y: 228 }
+    : z
+      ? { x: 121, y: bridges(z)[1] }
+      : { x: 356, y: 307 };
 export function warp(h: Hero, z: number) {
   Object.assign(h, spawn(z), {
     z,
@@ -677,16 +864,20 @@ export function node(w: World, z: number, id: number, now: number) {
         )
       : 0;
   const offset = Math.round(19 * drift * Math.sin(now * 0.002 + id));
+  const wander = stroll(c, now);
   return {
     ...t,
-    x: t.x + (z === 2 ? 0 : offset),
+    walking: !!wander?.walking,
+    west: !!wander?.west,
+    x: wander?.x ?? t.x + (z === 2 ? 0 : offset),
     y:
+      wander?.y ??
       t.y +
-      (z === 2
-        ? offset
-        : z === 3
-          ? Math.round(14 * drift * Math.cos(now * 0.002 + id))
-          : 0),
+        (z === 2
+          ? offset
+          : z === 3
+            ? Math.round(14 * drift * Math.cos(now * 0.002 + id))
+            : 0),
     wait,
     hp,
     name,
@@ -709,6 +900,9 @@ export function blocked(
   y: number,
   now: number,
 ) {
+  if (!z && townWall(x, y)) return true;
+  if (interior(z))
+    return y < 91 || y > 298 || furniture[z].some((wall) => inside(wall, x, y));
   if (stone(w, z, x, y, now)) return true;
   return sites[z].some(
     (s) =>
@@ -792,6 +986,12 @@ export const create = (look: number) => ({
   anvil: 0,
   cool: 0,
   volley: 0,
+  village: true,
+  bellClue: 0,
+  gift: false,
+  supper: -1,
+  inscriptions: [0, 0, 0, 0],
+  attuned: -1,
   halls: 1,
   chain: 0,
   hit: -1,
@@ -859,6 +1059,16 @@ export function offers(h: Hero, c: string): Offer[] {
     };
   };
   switch (c) {
+    case "a":
+      return bellParts.map((part, i) => ({
+        code: "fit" + i,
+        label: part.name + " · " + part.cost + " " + part.key,
+      }));
+    case "n":
+      return sigils.map((r, i) => ({
+        code: "etch" + i,
+        label: r.name + " · " + priceOfSigil(h, i),
+      }));
     case "L":
       return [
         { code: "build", label: "Repair · give 2 wood + 1 scrap" },
@@ -1050,6 +1260,21 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
       );
     } else say(h.note + "  −" + Math.max(1, amount - h.pack.coat) + " HP");
   }
+  if (action === "attune") {
+    check(
+      !!sigils[p] && h.inscriptions[p] > 0,
+      "Learn this sigil at the foundry.",
+    );
+    h.attuned = p;
+    say(
+      sigils[p].name +
+        " attuned." +
+        (power(h, p)
+          ? ""
+          : " Equip the matching " + sigils[p].item.toLowerCase() + "."),
+    );
+    return;
+  }
   if (action === "equip") {
     const piece = relicGear[p];
     check(!!piece && !!b[piece.id], "You need that piece of gear.");
@@ -1084,7 +1309,7 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
     if (water(z, h.x, h.y)) Object.assign(h, h.anchor);
   }
   if (action === "dash") {
-    check(now - h.roll >= 1050 && p < 64, "Roll recharging.");
+    check(now - h.roll >= rollTime(h) && p < 64, "Roll recharging.");
     h.roll = now;
     advance(h, w, now, p, 52);
     return;
@@ -1166,6 +1391,126 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
   check(inSight(w, z, h, n, now), "A wall blocks your way.");
   check(action === "strike" || !hostile(c), "Use your weapon.");
   check(!wait, "Already gathered. Try again later.");
+  if (action === "use") {
+    if (buildings.includes(c)) {
+      check(
+        c !== "9" || !!w.foundry,
+        "A bell without a rope. Find Pepper at the Copper Kettle.",
+      );
+      warp(h, Number(c));
+      say(
+        [
+          "The fire snaps. A brass tag jingles under the tables.",
+          "Silver waves crawl across the page of an open atlas.",
+          "Hot copper and old ash. Listen for the last chime.",
+        ][h.z - 7],
+      );
+      return;
+    }
+    if (c === "E" && interior(z)) {
+      warp(h, 0);
+      const [x, y] = thresholds[z - 7];
+      const landing = { x, y: y + 22 };
+      Object.assign(h, landing, { anchor: landing });
+      say("Back outside the " + places[z] + ".");
+      return;
+    }
+    if (c === "k") {
+      if (!h.bellClue) {
+        h.bellClue = 1;
+        b.scrap++;
+        earn(0, 5);
+      }
+      say(
+        "Pepper purrs. Her brass tag reads ‘Look beneath the painted tide.’ Try the Tide Archive.",
+      );
+      return;
+    }
+    if (c === "m") {
+      if (!h.bellClue) {
+        say("The map has a cat-shaped keyhole. Visit the Copper Kettle.");
+        return;
+      }
+      if (h.bellClue === 1) {
+        h.bellClue = 2;
+        w.foundry = { hp: 1, until: 0 };
+        b.ore += 2;
+        earn(0, 10);
+        say(
+          "Pepper’s tag fits. The Hush Foundry opens for everyone. +2 ore. Find Pip for timber.",
+        );
+      } else
+        say(
+          "Beneath the ink, a bell hangs south of the square. The Hush Foundry is open.",
+        );
+      return;
+    }
+    if (c === "p") {
+      if (h.bellClue === 2 && !h.gift) {
+        b.wood += 2;
+        h.gift = true;
+        say(
+          "Pip hands you two oak planks. ‘Build her a yoke. Let them hear us from the sea.’",
+        );
+      } else
+        say(
+          bellReady(w)
+            ? "Pip counts thirteen lights on the water. ‘That last one is my brother.’"
+            : "Pip trims a wick. ‘The bell maker’s cat lives at the Kettle now.’",
+        );
+      return;
+    }
+    if (c === "f") {
+      say(
+        bellReady(w)
+          ? "Marn opens the last letter. ‘We heard you all the way out past the shoals.’"
+          : night(now)
+            ? "Marn whispers, ‘The old post road ends by a silent foundry, south of the square.’"
+            : "Marn pats her satchel. ‘Twenty years of letters for a ship lost in the fog.’",
+      );
+      return;
+    }
+    if (c === "J") {
+      const day = eventDay(now);
+      if (h.supper === day) {
+        say("Vela stacks the bowls. ‘More stew at dawn, love.’");
+        return;
+      }
+      h.supper = day;
+      h.hp = maxHp(h);
+      b.potions++;
+      say(
+        "Vela’s onion stew restores your health. She slips a tonic in your coat.",
+      );
+      return;
+    }
+    if (c === "Y") {
+      say(
+        h.bellClue
+          ? "Orris smiles. ‘A sailor’s cat always knows the way home. Use her tag on the map.’"
+          : "Orris points at a paw print. ‘Our smallest reader has gone looking for a warm fire.’",
+      );
+      return;
+    }
+    if (c === "t") {
+      say(
+        "Ship’s log, last entry. ‘Twelve strokes for the tide. One more, they promised, to lead us home.’",
+      );
+      return;
+    }
+    if (c === "w") {
+      say(
+        "‘Little Pip, keep a light in the window. We are close enough to smell the woodsmoke.’",
+      );
+      return;
+    }
+    if (c === "e") {
+      say(
+        "‘For every boat beyond the fog.’ Four worn sigils rim the maker’s mark. Only one can sing at a time.",
+      );
+      return;
+    }
+  }
   if (action === "use" || action === "strike") {
     if (marks.includes(c)) {
       const closed = !unlocked(w, z, now);
@@ -1230,11 +1575,15 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
       if (h.perfect) {
         h.parried = p;
         h.guardUntil = now + 765;
+        h.hp = Math.min(maxHp(h), h.hp + 3 * power(h, 3));
       }
       h.hit = p;
       if (!magic) h.chain++;
+      if (h.chain === 3) h.hp = Math.min(maxHp(h), h.hp + 3 * power(h, 0));
       const damage =
-        (magic ? 5 + Math.floor(b.blade / 2) : 3 + b.blade * 2) +
+        (magic
+          ? 5 + Math.floor(b.blade / 2) + 2 * power(h, 1)
+          : 3 + b.blade * 2) +
         (timed ? 4 : 0) +
         (h.chain === 3 ? 4 : 0);
       const threshold = health(z, c) / 2;
@@ -1308,6 +1657,57 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
     offers(h, c).some((o) => o.code === action),
     "No such trade here.",
   );
+  if (action.startsWith("fit")) {
+    const i = Number(action.slice(3)),
+      bit = 1 << i,
+      parts = w.chime?.hp ?? 0,
+      part = bellParts[i];
+    check(!(parts & bit), "Someone has fitted this piece already.");
+    check(
+      b[part.key] >= part.cost,
+      "Bring " + part.cost + " " + part.key + ".",
+    );
+    b[part.key] -= part.cost;
+    w.chime = { hp: parts | bit, until: now };
+    earn(0, 15);
+    say(
+      bellReady(w)
+        ? "Thirteen chimes! A light answers from the fog. The engraving bench is ready."
+        : part.name + " fitted for all travelers. +15 renown",
+    );
+    return;
+  }
+  if (action.startsWith("etch")) {
+    const i = Number(action.slice(4)),
+      rank = h.inscriptions[i];
+    check(bellReady(w), "Repair the bell first.");
+    check(h.bellClue === 2, "Read Pepper’s tag and the painted tide first.");
+    check(rank < 2, "That sigil is already mastered.");
+    if (rank) {
+      check(
+        b.relics >= 1 && b.scrap >= 6,
+        "Bring a guardian relic and 6 scrap.",
+      );
+      b.relics--;
+      b.scrap -= 6;
+    } else if (h.inscriptions.some(Boolean)) {
+      check(b.coins >= 5 && b.scrap >= 3, "Bring 5 coins and 3 scrap.");
+      b.coins -= 5;
+      b.scrap -= 3;
+    }
+    h.inscriptions[i]++;
+    h.attuned = i;
+    earn(0, rank ? 50 : 25);
+    say(
+      sigils[i].name +
+        (rank ? " II" : " I") +
+        " engraved. " +
+        (power(h, i)
+          ? "Attuned."
+          : "Equip the matching " + sigils[i].item.toLowerCase() + "."),
+    );
+    return;
+  }
   switch (action) {
     case "restore": {
       const material = (["wood", "ore", "potions"] as const)[z - 4],

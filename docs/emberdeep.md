@@ -31,3 +31,13 @@ Moss Vault uses an ordered stone sequence. Cinder Mine uses three linked burners
 The game draws the same wall rectangles and attack shapes checked in the reducer. Assisted travel in routes.js only chooses headings. The server checks every step and line of sight. The first ten dungeon site IDs remain stable. The new rooms use a separate hall namespace for subsequent sites.
 
 The guardian becomes briefly invulnerable at half health, then uses a second set of attacks. Three blade hits with at most 1.1 seconds between strikes add four damage on the third. A gold hit after a pause of at least 625 ms parries the imminent attack from that particular enemy. An early follow-up still earns the normal timing bonus.
+
+## The Thirteenth Bell
+
+Three public interior zones share each hero’s current position, the existing Watch and Join controls and the existing database. Copper Kettle is zone 7, Tide Archive is 8 and Hush Foundry is 9. Their thresholds, furniture footprints and resident paths live in the shared rules. Residents pause at waypoints on repeating routes. Position is computed from the clock on both sides and the reducer uses its own time to check interaction distance. Only the browser calculates assisted routes.
+
+The first hero to find Pepper and examine the painted tide opens the foundry for everyone. The public realm stores the open door in `foundry` and the three completed bell parts in `chime.hp`. Its bits represent the yoke, clapper and chain, in that order. The server charges materials once per part. A later traveler can enter the restored workshop and learn a free sigil after discovering their own clues.
+
+Personal clues, once-per-hero materials, once-per-game-day supper, four inscription ranks and the active sigil stay in the private hero record. Only the equipped matching item receives the active bonus. New fields have defaults for prior saves. A hero inside a new exterior wall moves to the square once. The existing world keys, vaults and inventories are unchanged.
+
+The isolated browser test has two local identities visit the inn together with a read-only spectator. It checks clue isolation and the other player's access to the newly opened foundry. Gameplay tests in the game repo walk the full story, test shared donations and verify all four combat effects.
