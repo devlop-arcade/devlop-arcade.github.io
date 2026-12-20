@@ -35,14 +35,13 @@ catalog.games.push({
 writeFileSync(path + "/games.json", JSON.stringify(catalog));
 writeFileSync(
   path + "/src/index.ts",
-  production.replace(
-    /if\s*\(\s*!ctx.connectionId[^]*?throw new SenderError\(['"]Sign in again['"]\)/,
-    "if(!ctx.connectionId || jwt?.issuer!=='localhost')throw new SenderError('Local only')",
-  ),
+  // Keep the production permission, ticket expiry and session checks. Only
+  // the expected issuer and audience are different on the loopback server.
+  production.replace("https://auth.spacetimedb.com/oidc", "localhost"),
 );
 writeFileSync(
   path + "/src/config.ts",
-  `export const clientId='local',worker='${sender.identity}'`,
+  `export const clientId='spacetimedb',worker='${sender.identity}'`,
 );
 execFileSync(
   "spacetime",
@@ -281,11 +280,33 @@ await sharedWorld(
   wait,
 );
 w.disconnect();
+// Run alongside the idle-connection test. This is the real SDK exchange
+// and actual elapsed time, crossing the 60s ticket and 75s presence limits.
+const sustained = (async () => {
+  const live = await connect((await identity()).token);
+  const enter = { game: "emberdeep", slot: 0 };
+  try {
+    await live.reducers.playAs(enter);
+    for (let i = 0; i < 4; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 25000));
+      await live.reducers.playAs(enter);
+    }
+    console.log("Authenticated socket stayed active past 100 seconds");
+  } finally {
+    live.disconnect();
+  }
+})();
 const expiry = (async () => {
   for (let i = 0; i < 96; i++) {
     if (list(b).length === 0) {
+      await assert.rejects(
+        b.reducers.playAs({ game: "", slot: 0 }),
+        /Reconnect to continue/,
+      );
       b.disconnect();
-      console.log("Inactive connection expired");
+      console.log(
+        "Inactive connection expired and stale ticket could not restart it",
+      );
       return;
     }
     await new Promise((r) => setTimeout(r, 1000));
@@ -302,4 +323,4 @@ await browserCheck(
 );
 import { checkSender } from "../sender/check";
 
-await expiry;
+await Promise.all([expiry, sustained]);

@@ -143,6 +143,7 @@ const db = schema(
 );
 export default db;
 type Context = ReducerCtx<typeof db.schemaType>;
+const presenceLifetime = 75_000_000n;
 function authenticate(ctx: Context) {
   const jwt = ctx.senderAuth.jwt;
   if (
@@ -151,11 +152,24 @@ function authenticate(ctx: Context) {
     !clientId ||
     jwt.issuer !== "https://auth.spacetimedb.com/oidc" ||
     !jwt.audience.includes(clientId) ||
-    Number(jwt.fullPayload.exp) * 1e6 <=
-      Number(ctx.timestamp.microsSinceUnixEpoch) ||
-    !jwt.fullPayload.exp
+    typeof jwt.fullPayload.exp !== "number" ||
+    !Number.isSafeInteger(jwt.fullPayload.exp) ||
+    jwt.fullPayload.exp <= 0
   )
     throw new SenderError("Sign in again");
+
+  // The browser SDK exchanges the ID token for a 60s WebSocket ticket.
+  // Only a fresh ticket can start a session. After that, only the same
+  // authenticated, continuously active connection can extend its session.
+  const now = ctx.timestamp.microsSinceUnixEpoch;
+  if (BigInt(jwt.fullPayload.exp) * 1_000_000n <= now) {
+    const session = ctx.db.sessions.connection.find(ctx.connectionId);
+    if (
+      !session?.id.isEqual(ctx.sender) ||
+      now - session.seen > presenceLifetime
+    )
+      throw new SenderError("Reconnect to continue");
+  }
   return ctx.connectionId;
 }
 function requireProfile(ctx: Context, slot: number) {
@@ -216,7 +230,7 @@ export const cleanup = db.reducer(
     if (!ctx.senderAuth.isInternal) throw new SenderError("Denied");
     const now = ctx.timestamp.microsSinceUnixEpoch;
     for (const s of ctx.db.sessions.iter())
-      if (now - s.seen > 75_000_000n) {
+      if (now - s.seen > presenceLifetime) {
         exitSeat(ctx, s.connection);
         ctx.db.sessions.delete(s);
         ctx.db.selections.connection.delete(s.connection);

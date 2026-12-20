@@ -1,4 +1,4 @@
-import { UserManager, WebStorageStateStore } from "oidc-client-ts";
+import { auth, expiresInMs, renewLogin, withLoginLock } from "./login";
 import { DbConnection, tables } from "./bindings";
 import games from "virtual:games";
 import type {
@@ -8,21 +8,8 @@ import type {
   GameFrame,
   LivePlayer,
 } from "./bindings/types";
+export { auth };
 const { VITE_CLIENT_ID, VITE_DB_URI, VITE_DB_NAME } = import.meta.env;
-export const auth =
-  VITE_CLIENT_ID && VITE_DB_URI && VITE_DB_NAME
-    ? new UserManager({
-        authority: "https://auth.spacetimedb.com/oidc",
-        client_id: VITE_CLIENT_ID,
-        response_type: "code",
-        scope: "openid profile email",
-        redirect_uri: location.origin + "/callback/",
-        userStore: new WebStorageStateStore({ store: localStorage }),
-        automaticSilentRenew: false,
-        loadUserInfo: false,
-        monitorSession: false,
-      })
-    : null;
 export let db: DbConnection | undefined,
   players: Player[] = [],
   signed = false,
@@ -54,10 +41,14 @@ export const progress = {
     ),
   record: (points: number, badge: string) => {
     if (!game || !ready || !me() || !db || joinFailure) return;
-    db.reducers.recordProgress({ slot, game, points, badge }).catch(() => {
-      problem = "Saved on this device. Online score could not sync.";
-      report();
-    });
+    const connection = db;
+    monitor(db.reducers.recordProgress({ slot, game, points, badge })).catch(
+      () => {
+        if (db !== connection) return;
+        problem = "Saved on this device. Online score could not sync.";
+        report();
+      },
+    );
   },
 };
 export function match() {
@@ -91,7 +82,10 @@ export function sendFrame(values: number[]) {
   clearTimeout(pending);
   const send = () => {
     lastSent = Date.now();
-    db?.reducers.sendFrame({ slot, values }).catch(() => {
+    const connection = db;
+    if (!connection) return;
+    monitor(connection.reducers.sendFrame({ slot, values })).catch(() => {
+      if (db !== connection) return;
       problem = "Live updates interrupted.";
       report();
     });
@@ -103,7 +97,7 @@ export function sendFrame(values: number[]) {
 export async function switchProfile(next: number) {
   if (!db || !ready || !profiles.some((p) => p.slot === next))
     throw Error("Profile unavailable");
-  await db.reducers.playAs({ game: "", slot: next });
+  await monitor(db.reducers.playAs({ game: "", slot: next }));
   sessionStorage.setItem(loginKey, String(next));
   localStorage.setItem(loginKey, String(next));
   location.reload();
@@ -119,6 +113,39 @@ const safeReturn = (s: unknown) => {
     ? base + "#" + hash
     : base;
 };
+// Without SDK auto-reconnect a dropped socket can leave a reducer promise
+// unresolved. Cancel the local wait, never replay an unconfirmed command.
+let lifetime = new AbortController();
+let fail = (_error?: unknown) => {};
+async function monitor(call: Promise<void>) {
+  const { signal } = lifetime;
+  let cancel!: () => void;
+  const interrupted = new Promise<never>((_, reject) => {
+    cancel = () => reject(Error("Connection interrupted."));
+    signal.addEventListener("abort", cancel);
+  });
+  const timer = window.setTimeout(() => fail(), 9000);
+  try {
+    await Promise.race([call, interrupted]);
+  } catch (error) {
+    if (
+      !signal.aborted &&
+      (requiresLogin(error) || String(error).includes("Reconnect to continue"))
+    )
+      fail(error);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
+}
+function requiresLogin(error: unknown) {
+  const status = (error as { status?: number })?.status;
+  return (
+    status === 401 || status === 403 || String(error).includes("Sign in again")
+  );
+}
+
 export async function init(update: () => void) {
   report = update;
   if (!auth) return;
@@ -126,7 +153,11 @@ export async function init(update: () => void) {
     const url = location.href;
     history.replaceState(null, "", path);
     try {
-      const user = await auth.signinRedirectCallback(url);
+      if (window.parent !== window) {
+        await auth.signinSilentCallback(url);
+        return;
+      }
+      const user = await withLoginLock(() => auth!.signinRedirectCallback(url));
       location.replace(safeReturn(user.state));
     } catch {
       problem =
@@ -135,11 +166,16 @@ export async function init(update: () => void) {
     }
     return;
   }
-  const user = await auth.getUser();
+  let user = await auth.getUser();
   window.addEventListener("storage", (e) => {
-    if (e.key?.startsWith("oidc.user:")) location.reload();
+    if (!e.key?.startsWith("oidc.user:")) return;
+    void auth!.getUser().then((next) => {
+      if (!next || !signed || next.profile.sub !== user?.profile.sub)
+        location.reload();
+      else if (next.id_token !== user.id_token) resume();
+    });
   });
-  signed = !!user?.id_token && !user.expired;
+  signed = !!user?.id_token;
   if (signed && user) {
     loginKey = "arcade.profile." + VITE_CLIENT_ID + "." + user.profile.sub;
     slot = Number(
@@ -151,47 +187,123 @@ export async function init(update: () => void) {
   update();
   let timer: number | undefined,
     retry: number | undefined,
-    leaving = false;
-  function lost() {
-    clearInterval(timer);
+    deadline: number | undefined,
+    socket: DbConnection | undefined,
+    probe: (() => void) | undefined,
+    refreshing = false,
+    rejected = false,
+    renewed = false,
+    leaving = false,
+    failures = 0,
+    lastBeat = 0;
+
+  function reset() {
+    clearTimeout(timer);
     clearTimeout(retry);
+    clearTimeout(deadline);
+    clearTimeout(pending);
+    const old = socket;
+    socket = db = undefined;
+    probe = undefined;
+    lifetime.abort();
+    lifetime = new AbortController();
     ready = boardReady = false;
     profiles = [];
     players = [];
     activity = [];
     standings = [];
     frames = [];
-    db = undefined;
-    if (!leaving) {
-      problem = "Live connection interrupted. Reconnecting…";
-      update();
-      retry = window.setTimeout(connect, 6000);
+    old?.disconnect();
+  }
+  function expired() {
+    reset();
+    signed = false;
+    problem = "Session expired. Sign in again to resume.";
+    update();
+  }
+  function lost(error?: unknown) {
+    if (leaving || (!signed && loginKey)) return;
+    if (signed && requiresLogin(error)) {
+      if (renewed) return expired();
+      rejected = true;
+    }
+    reset();
+    problem = rejected
+      ? "Renewing sign-in…"
+      : "Live connection interrupted. Reconnecting…";
+    update();
+    if (navigator.onLine) {
+      const delay = Math.min(15000, 600 * 2 ** failures++);
+      retry = window.setTimeout(connect, delay * (1 + Math.random() * 0.25));
     }
   }
-  function connect() {
-    if (signed && user?.expired) {
-      signed = false;
-      problem = "Session expired. Sign in again.";
+  fail = lost;
+
+  function resume() {
+    if (leaving || !navigator.onLine || refreshing || (!signed && loginKey))
+      return;
+    // A phone may suspend timers and keep a dead socket marked open.
+    // Beyond the server presence window, obtain a new ticket immediately.
+    if (probe && Date.now() - lastBeat > 75000) {
+      reset();
       update();
+    }
+    if (!socket) connect();
+    else if (
+      probe &&
+      (Date.now() - lastBeat >= 5000 || (user && expiresInMs(user) <= 30000))
+    )
+      probe();
+  }
+
+  async function renew() {
+    if (refreshing || !user) return;
+    refreshing = true;
+    try {
+      const next = await renewLogin(user);
+      if (leaving) return;
+      if (!next) return expired();
+      user = next;
+      renewed = true;
+      rejected = false;
+      // Credentials are fixed at socket creation. Re-subscribe with the
+      // refreshed ID token, preserving the page and selected profile.
+      reset();
+      update();
+    } catch {
+      if (!leaving) lost();
+      return;
+    } finally {
+      refreshing = false;
+    }
+    connect();
+  }
+  function connect() {
+    if (leaving || socket || refreshing || (!signed && loginKey)) return;
+    clearTimeout(retry);
+    if (!navigator.onLine) return;
+    if (signed && user && (rejected || expiresInMs(user) <= 30000)) {
+      void renew();
       return;
     }
-    if (!navigator.onLine) {
-      lost();
-      return;
-    }
-    DbConnection.builder()
+    const { signal } = lifetime;
+    const drop = (error?: unknown) => {
+      if (!signal.aborted) lost(error);
+    };
+    deadline = window.setTimeout(drop, 15000);
+    socket = DbConnection.builder()
       .withUri(VITE_DB_URI)
       .withDatabaseName(VITE_DB_NAME)
       .withToken(signed ? user?.id_token : undefined)
-      .onConnectError(lost)
-      .onDisconnect(lost)
+      .onConnectError((_, error) => drop(error))
+      .onDisconnect((_, error) => drop(error))
       .onConnect((c) => {
+        if (signal.aborted) return;
         db = c;
-        problem = "";
         let castRoom = 0;
         let unsubscribe: (() => void) | undefined;
         const sync = () => {
-          if (!boardReady) return;
+          if (!boardReady || signal.aborted) return;
           if (activeGame?.id === "smack-town") {
             const room = requested || myArena(c)?.room || 0;
             if (room !== castRoom) {
@@ -244,35 +356,60 @@ export async function init(update: () => void) {
         }
         c.db.smackRooms.onUpdate(change);
         c.db.smackVideo.onUpdate(change);
+        let beating = false;
         async function beat() {
+          if (beating || signal.aborted || refreshing) return;
+          clearTimeout(timer);
+          clearTimeout(deadline);
+          if (signed && user && expiresInMs(user) <= 30000) {
+            await renew();
+            return;
+          }
+          beating = true;
+          deadline = window.setTimeout(drop, 10000);
           try {
-            await c.reducers.playAs({ game: joinFailure ? "" : game, slot });
-            if (joining && !joinFailure && game !== "emberdeep") {
+            if (signed)
+              await c.reducers.playAs({ game: joinFailure ? "" : game, slot });
+            if (signal.aborted) return;
+            if (signed && joining && !joinFailure && game !== "emberdeep") {
               try {
                 await c.reducers.joinMatch({ room: requested, slot });
-              } catch {
-                joinFailure = problem = "This match is full or has ended.";
+              } catch (error) {
+                if (signal.aborted || requiresLogin(error)) throw error;
+                joinFailure = "This match is full or has ended.";
                 await c.reducers.playAs({ game: "", slot });
               }
             }
           } catch (error) {
+            if (signal.aborted) return;
             if (slot && String(error).includes("Unknown profile")) {
               sessionStorage.removeItem(loginKey);
               localStorage.removeItem(loginKey);
               location.reload();
-            } else c.disconnect();
+            } else drop(error);
+            return;
           }
-        }
-        c.subscriptionBuilder()
-          .onError(() => c.disconnect())
-          .onApplied(async () => {
-            if (signed) await beat();
-            if (!c.isActive) return;
+          if (signal.aborted) return;
+          clearTimeout(deadline);
+          beating = renewed = false;
+          failures = 0;
+          lastBeat = Date.now();
+          if (!boardReady) {
             ready = signed;
             boardReady = true;
+            problem = joinFailure;
+            probe = signed ? beat : undefined;
             sync();
-            if (signed) timer = window.setInterval(beat, 25000);
-          })
+          }
+          if (signed && user)
+            timer = window.setTimeout(
+              beat,
+              Math.min(25000, Math.max(0, expiresInMs(user) - 30000)),
+            );
+        }
+        c.subscriptionBuilder()
+          .onError(() => drop())
+          .onApplied(beat)
           .subscribe([
             tables.leaderboard,
             tables.activity,
@@ -305,11 +442,15 @@ export async function init(update: () => void) {
       .build();
   }
   connect();
+  window.addEventListener("offline", () => lost());
+  window.addEventListener("online", resume);
+  window.addEventListener("focus", resume);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) resume();
+  });
   window.addEventListener("pagehide", () => {
     leaving = true;
-    clearInterval(timer);
-    clearTimeout(retry);
-    db?.disconnect();
+    reset();
   });
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
@@ -326,7 +467,8 @@ export function worldState() {
       : undefined;
   const map = boardReady && db ? [...db.db.realmState.iter()][0] : undefined;
   return {
-    signed,
+    signed: !!loginKey,
+    expired: !!loginKey && !signed,
     connected: boardReady,
     focus: requested,
     watching,
@@ -340,7 +482,7 @@ export function worldState() {
     async act(action: string, target: number) {
       if (!ready || !me() || !db || watching || game !== "emberdeep")
         throw Error("Sign in and connect to play.");
-      await db.reducers.venture({ action, target, slot });
+      await monitor(db.reducers.venture({ action, target, slot }));
     },
   };
 }
@@ -376,7 +518,7 @@ export function arenaState() {
         !me()
       )
         throw Error("Sign in and join an open fight.");
-      await db.reducers.smack({ op, body, slot });
+      await monitor(db.reducers.smack({ op, body, slot }));
     },
   };
 }

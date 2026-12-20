@@ -1,4 +1,5 @@
 import {smackBrowser} from "./smack";
+import { interruptWorld, renewWorld } from "./recovery";
 import { worldBrowser } from "./ember";
 import { chromium, expect } from "@playwright/test";
 import { createServer } from "vite";
@@ -70,6 +71,8 @@ export async function browserCheck(
     ).toContainText("Apple");
     await smackBrowser(a,b,browser);
     await worldBrowser(a, b, browser);
+    await interruptWorld(a);
+    await renewWorld(a, first);
     const tab = await a.context().newPage();
     await tab.goto("/whack-a-mole/");
     await tab.reload();

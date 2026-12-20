@@ -20,6 +20,7 @@ import {
 } from "lucide";
 import games from "virtual:games";
 import { createSDK } from "./sdk";
+import { withLoginLock } from "./login";
 import {
   auth,
   db,
@@ -159,7 +160,7 @@ function account() {
       } catch {
         /* Always clear the local session, even if push is unavailable. */
       }
-      await auth?.removeUser();
+      await withLoginLock(() => auth!.removeUser());
       location.replace("/");
     });
 }
@@ -261,7 +262,11 @@ function snapshot() {
   };
 }
 async function startGame() {
-  if (!game || (!navigator.onLine && !game.offline)) return;
+  if (!game) return;
+  if (!navigator.onLine && !game.offline) {
+    window.addEventListener("online", () => void startGame(), { once: true });
+    return;
+  }
   if (joining && !signed) {
     $("#board").innerHTML = button("signinJoin", "Sign in to join");
     $("#signinJoin").onclick = account;
