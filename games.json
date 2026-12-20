@@ -31,12 +31,12 @@
       "description": "Build a hero. Raid three shared dungeons. Bring the loot home.",
       "repository": "devlop-arcade/emberdeep",
       "path": "/emberdeep/",
-      "version": "64267afb4a8b2094e3272f157e4e08d4978c1c90",
+      "version": "18ebb2f15786688ee7c7eb2cee6bb2f761b295c2",
       "maxPlayers": 8,
       "maxScore": 4294967295,
       "offline": false,
       "enabled": true,
-      "bundle": "a5d36f18093afdd125997f0897ab58902b9eded44020b2abcfcf7496f09dfcd9"
+      "bundle": "fa6b5a83d4e32e181fc696585d31dc88fc16eb00545db3db13f35f7797103ca4"
     },
     {
       "id": "smack-town",

@@ -23,3 +23,11 @@ The overhead world uses continuous coordinates, directed movement, rolls and jum
 Each game command is validated on the server. Staff bolts resolve along a narrow cone, blade swings in a short arc, and a perfect hit lands during the last 445 ms of a warning. Jump and roll windows use server time. Combat advances with submitted actions, including automatic nearby movement ticks while the app is open. There is no combat simulation for disconnected players. Public appearance includes equipped items.
 
 Ferry repairs, village projects and nightly lantern count live in the public realm data. The shared market has 99 slots. Only the item index and fixed price appear publicly. The private emberLots table maps each open listing to a hero. The server escrows a single find and settles both heroes and the world atomically. A withdrawal or completed purchase removes the slot. Sale proceeds go into the seller’s vault. No payments or external services are involved.
+
+## Guardian trials
+
+Moss Vault uses an ordered stone sequence. Cinder Mine uses three linked burners. Star Crypt stores three compass bearings. Each dungeon saves its own puzzle in the public realm under `trial/<zone>`. Anyone standing at the appropriate stone can advance it, including a traveler who logs in later. A solved gate stays open until the defeated guardian respawns two minutes later. The first action of any hero caught inside returns them to the outer landing. Earlier saves move once to the entrance of their existing dungeon to avoid new wall footprints.
+
+The game draws the same wall rectangles and attack shapes checked in the reducer. Assisted travel in routes.js only chooses headings. The server checks every step and line of sight. The first ten dungeon site IDs remain stable. The new rooms use a separate hall namespace for subsequent sites.
+
+The guardian becomes briefly invulnerable at half health, then uses a second set of attacks. Three blade hits with at most 1.1 seconds between strikes add four damage on the third. A gold hit after a pause of at least 625 ms parries the imminent attack from that particular enemy. An early follow-up still earns the normal timing bonus.

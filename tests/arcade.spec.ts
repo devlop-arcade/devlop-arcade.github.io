@@ -135,10 +135,17 @@ test("Emberdeep phone hero creation, practice round, crawl and return", async ({
   await page.getByText(/Moss Vault · Easy/).tap();
   await page.getByText("Enter dungeon").tap();
   await expect(page.locator(".ed-location")).toContainText("Moss Vault");
+  await page.locator(".ed-trial button").filter({ hasText: "Root" }).tap();
+  await expect(page.locator(".ed-trial .lit")).toContainText("Root", {
+    timeout: 9000,
+  });
   await page.reload();
   await expect(page.locator(".ed-location")).toContainText("Moss Vault");
+  await expect(page.locator(".ed-trial .lit")).toContainText("Root");
   await page.getByText(/Find the exit/).tap();
-  await expect(page.locator(".ed-location")).toContainText("Hearthwick");
+  await expect(page.locator(".ed-location")).toContainText("Hearthwick", {
+    timeout: 9000,
+  });
   await context.close();
 });
 

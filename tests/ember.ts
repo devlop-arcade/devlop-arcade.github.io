@@ -98,6 +98,7 @@ export async function sharedWorld(
     [a, b].map(async (c) => {
       await travel(c, gate.x, gate.y);
       await act(c, "use", gate.id);
+      if (c === a) await assert.rejects(act(c, "use", locate(1, "q")));
       const { x, y } = spawn(1);
       await travel(c, x + 111, y, 5 + 5);
     }),
@@ -174,6 +175,11 @@ export async function worldBrowser(a: Page, b: Page, browser: Browser) {
   await b.getByText(/Follow to Moss Vault/).click();
   await b.getByText("Enter dungeon").click();
   await expect(b.locator(".ed-location")).toContainText("Moss Vault");
+  await a.locator(".ed-trial button").filter({ hasText: "Root" }).click();
+  await expect(b.locator(".ed-trial .lit")).toContainText("Root", {
+    timeout: 10000,
+  });
+  await expect(guest.locator(".ed button")).toHaveCount(0);
   await a.goto("/friends/");
   await expect(guest.getByText("Game closed")).toBeVisible();
   await guest.close();
@@ -181,10 +187,13 @@ export async function worldBrowser(a: Page, b: Page, browser: Browser) {
   await b.goto("/friends/");
   await a.goto("/emberdeep/");
   await expect(a.locator(".ed-location")).toContainText("Moss Vault");
+  await expect(a.locator(".ed-trial .lit")).toContainText("Root");
   await a.getByText(/Find the exit/).click();
-  await expect(a.locator(".ed-location")).toContainText("Hearthwick");
+  await expect(a.locator(".ed-location")).toContainText("Hearthwick", {
+    timeout: 10000,
+  });
   await a.goto("/friends/");
   console.log(
-    "Emberdeep Watch, Join, follow to a dungeon, hostless play and return passed",
+    "Emberdeep Watch, Join, shared stone puzzle, hostless play and return passed",
   );
 }

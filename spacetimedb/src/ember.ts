@@ -149,6 +149,16 @@ export function restore(h: Hero) {
   h.trophy ??= false;
   h.cool ??= 0;
   h.volley ??= 0;
+  // Old positions can be inside a newly built wall.
+  if (!h.halls && !outdoors(h.z)) warp(h, h.z);
+  h.halls = 1;
+  h.chain ??= 0;
+  h.hit ??= -1;
+  h.damage ??= 0;
+  h.perfect ??= false;
+  h.parried ??= -1;
+  h.guardUntil ??= 0;
+  h.bearing ??= h.face;
   return h;
 }
 export const jobs: Record<string, string> = {
@@ -228,6 +238,161 @@ export const roads = (z: number, x: number, y: number) => {
     Math.abs(x - span(z) + 153 + 24 * Math.cos(y / 81)),
   );
 };
+// The sanctum door and walls share one set of footprints for art, sight and movement.
+export type Wall = [number, number, number, number];
+export const door: Wall = [715, 147, 30, 85];
+const rampart: Wall[] = [
+  [715, 0, 30, 147],
+  [715, 232, 30, 110],
+  [745, 312, 279, 30],
+];
+export const walls: Wall[][] = [
+  [],
+  [
+    ...rampart,
+    [0, 265, 126, 28],
+    [219, 265, 142, 28],
+    [332, 293, 29, 69],
+    [0, 543, 214, 28],
+    [304, 543, 88, 28],
+    [185, 571, 29, 70],
+    [622, 559, 30, 80],
+    [652, 611, 132, 28],
+    [892, 611, 132, 28],
+    [883, 401, 31, 91],
+  ],
+  [
+    ...rampart,
+    [254, 0, 32, 190],
+    [0, 258, 152, 30],
+    [254, 258, 136, 30],
+    [0, 561, 120, 28],
+    [208, 561, 158, 28],
+    [208, 589, 31, 72],
+    [692, 342, 30, 149],
+    [692, 571, 30, 249],
+    [822, 458, 202, 30],
+    [822, 488, 29, 127],
+  ],
+  [
+    ...rampart,
+    [0, 245, 213, 28],
+    [305, 245, 66, 28],
+    [182, 138, 31, 107],
+    [0, 525, 92, 31],
+    [183, 525, 195, 31],
+    [330, 556, 30, 104],
+    [183, 652, 30, 168],
+    [661, 342, 30, 166],
+    [661, 508, 125, 30],
+    [873, 508, 151, 30],
+    [661, 627, 125, 30],
+    [755, 657, 31, 163],
+  ],
+];
+export const trials = [
+  { title: "", marks: [], clue: "" },
+  {
+    title: "The waking garden",
+    marks: ["Root", "Bloom", "Rain"],
+    clue: "Wake the three stones in order. First I sleep below the earth. Then I drink from the clouds. Last, the bees find me.",
+  },
+  {
+    title: "The cold furnace",
+    marks: ["Coal", "Bellows", "Flue"],
+    clue: "Light all three burners. Coal flips the bellows too. The bellows flip the flue. Only the flue turns alone.",
+  },
+  {
+    title: "The lost navigator",
+    marks: ["Dusk", "Tide", "Dawn"],
+    clue: "Turn each dial clockwise. Dusk faces sunset. Tide points south. Dawn greets the rising sun.",
+  },
+];
+export const marks = "qrv";
+export const bearings = ["N", "E", "S", "W"];
+export const solved = [0, 3, 7, 27]; // W + S * 4 + E * 16
+export function dial(state: number, i: number) {
+  return (state >> (i * 2)) & 3;
+}
+export function trialState(w: World, z: number, now: number) {
+  const r = w["trial/" + z];
+  return r && (!r.until || r.until > now) ? r.hp : 0;
+}
+export const unlocked = (w: World, z: number, now: number) =>
+  outdoors(z) || trialState(w, z, now) === solved[z];
+export function glowing(z: number, state: number, i: number) {
+  return z === 1
+    ? [0, 2, 1][i] < state
+    : z === 2
+      ? !!(state & (1 << i))
+      : dial(state, i) === dial(solved[z], i);
+}
+function turn(w: World, z: number, i: number, now: number) {
+  const key = "trial/" + z;
+  let state = trialState(w, z, now);
+  if (state === solved[z]) return "The sanctum is already open.";
+  if (z === 1) {
+    if (glowing(z, state, i)) return "This stone is awake.";
+    state = [0, 2, 1][state] === i ? state + 1 : 0;
+  } else if (z === 2) state ^= [3, 6, 4][i];
+  else state += (dial(state, i) === 3 ? -3 : 1) << (i * 2);
+  w[key] = { hp: state, until: 0 };
+  if (state === solved[z])
+    return "The northeast gate opens for everyone. Face the " + bosses[z] + "!";
+  const name = trials[z].marks[i];
+  return z === 1
+    ? state
+      ? name + " awakens · " + state + "/3"
+      : "The garden falls asleep. Start with the root."
+    : z === 2
+      ? name +
+        " turned · " +
+        [0, 1, 2].filter((j) => glowing(z, state, j)).length +
+        "/3 burners lit"
+      : name + " now faces " + bearings[dial(state, i)] + ".";
+}
+export function inside(wall: Wall, x: number, y: number) {
+  const [a, b, width, height] = wall;
+  return x >= a && x <= a + width && y >= b && y <= b + height;
+}
+export function stone(w: World, z: number, x: number, y: number, now: number) {
+  return (
+    !outdoors(z) &&
+    (walls[z].some((a) => inside(a, x, y)) ||
+      (inside(door, x, y) && !unlocked(w, z, now)))
+  );
+}
+export function inSight(
+  w: World,
+  z: number,
+  a: Point,
+  b: Point,
+  now: number,
+  margin = 0,
+) {
+  if (outdoors(z)) return true;
+  // Clip the segment to each solid rectangle, including corner grazes.
+  const crosses = ([x, y, width, height]: Wall) => {
+    let lo = 0,
+      hi = 1;
+    for (const [v, d, min, max] of [
+      [a.x, b.x - a.x, x - margin, x + width + margin],
+      [a.y, b.y - a.y, y - margin, y + height + margin],
+    ]) {
+      if (!d) {
+        if (v < min || v > max) return false;
+        continue;
+      }
+      const l = (min - v) / d,
+        r = (max - v) / d;
+      lo = Math.max(lo, Math.min(l, r));
+      hi = Math.min(hi, Math.max(l, r));
+      if (lo > hi) return false;
+    }
+    return true;
+  };
+  return !walls[z].some(crosses) && (unlocked(w, z, now) || !crosses(door));
+}
 function build(z: number) {
   const a: Site[] = [];
   const put = (c: string, x: number, y: number) =>
@@ -281,13 +446,71 @@ function build(z: number) {
   put("E", 72, mid);
   put("b", 164, mid + 32);
   put("g", 241, mid - 4);
-  put("C", W - 96, 83);
-  put("G", W - 149, 126);
+  put("C", z < 4 ? 948 : W - 96, 83);
+  put("G", z < 4 ? 870 : W - 149, z < 4 ? 180 : 126);
   put("o", 183, mid - 78);
   put("s", 130, mid - 50);
   put("C", W - 170, D - 154);
-  put("C", W * 0.27, 111);
+  put("C", z === 2 ? 351 : W * 0.27, 111);
   put("P", Math.floor(river(z, 304)) - 54, 304);
+  if (z < 4) {
+    // The first ten sites retain their historic keys. Later sites belong to these halls.
+    const chambers: [string, number, number][][] = [
+      [],
+      [
+        ["q", 136, 163],
+        ["r", 295, 681],
+        ["v", 830, 555],
+        ["g", 320, 188],
+        ["g", 135, 723],
+        ["g", 677, 407],
+        ["g", 921, 738],
+        ["b", 82, 73],
+        ["s", 118, 613],
+        ["o", 348, 746],
+        ["o", 672, 107],
+        ["b", 968, 455],
+        ["s", 727, 711],
+        ["g", 341, 494],
+      ],
+      [
+        ["q", 119, 122],
+        ["r", 142, 709],
+        ["v", 938, 571],
+        ["g", 322, 205],
+        ["g", 309, 713],
+        ["g", 761, 516],
+        ["g", 911, 400],
+        ["g", 662, 690],
+        ["g", 323, 496],
+        ["b", 85, 620],
+        ["o", 81, 202],
+        ["o", 650, 122],
+        ["o", 930, 734],
+        ["s", 609, 530],
+        ["b", 787, 411],
+      ],
+      [
+        ["q", 110, 166],
+        ["r", 98, 708],
+        ["v", 937, 704],
+        ["g", 330, 188],
+        ["g", 287, 626],
+        ["g", 683, 137],
+        ["g", 777, 392],
+        ["g", 858, 586],
+        ["g", 332, 470],
+        ["g", 666, 721],
+        ["o", 87, 80],
+        ["b", 320, 338],
+        ["s", 262, 747],
+        ["s", 966, 410],
+        ["o", 728, 587],
+      ],
+    ];
+    for (const [c, x, y] of chambers[z]) put(c, x, y);
+    return a;
+  }
   if (z >= 4) {
     put("i", W - 214, 204);
     put("M", 152, D - 137);
@@ -301,7 +524,7 @@ function build(z: number) {
     seed = (seed * 16807) % 2147483647;
     return Math.floor((n * seed) / 2147483647);
   }
-  for (let i = 0; i < (z < 4 ? 320 : 470); i++) {
+  for (let i = 0; i < 470; i++) {
     const x = 55 + sample(W - 110),
       y = 55 + sample(D - 110);
     if (
@@ -309,7 +532,7 @@ function build(z: number) {
       a.some((t) => distance(t, { x, y }) < 82)
     )
       continue;
-    const pool = z < 4 ? "goggbso#gg#b#" : "TTTg#oTbsg#bTT";
+    const pool = "TTTg#oTbsg#bTT";
     const c = pool[sample(pool.length)];
     if ((c === "#" || c === "T") && roads(z, x, y) < 28) continue;
     put(c, x, y);
@@ -334,6 +557,11 @@ export function warp(h: Hero, z: number) {
     air: 0,
     face: 16,
     hitAt: 0,
+    chain: 0,
+    attack: 0,
+    hit: -1,
+    parried: -1,
+    guardUntil: 0,
     roll: 0,
     anchor: spawn(z),
   });
@@ -342,10 +570,75 @@ export const angle = (n: number) => (n * Math.PI) / 32;
 export const bearing = (x: number, y: number) =>
   Math.round((Math.atan2(y, x) * 32) / Math.PI + 64) % 64;
 export const near = (a: Point, b: Point) => distance(a, b) <= 47;
-export const keyFor = (z: number, id: number) => "land/" + z + "/" + id;
+export const keyFor = (z: number, id: number) =>
+  (!outdoors(z) && id >= 10 ? "hall/" : "land/") + z + "/" + id;
 export const hostile = (c: string) => c === "G" || c === "g";
 export const period = (z: number, boss: boolean) =>
   2500 - 140 * danger(z) - (boss ? 375 : 0);
+// Local coordinates. Rendering and damage use the same primitives.
+export type Hazard =
+  | { kind: "pulse"; x: number; y: number; radius: number; hole: number }
+  | { kind: "line"; angle: number; length: number; width: number };
+function pulse(radius: number, hole = 0, x = 0, y = 0): Hazard {
+  return { kind: "pulse", x, y, radius, hole };
+}
+function line(angle: number, length: number, width: number): Hazard {
+  return { kind: "line", angle, length, width };
+}
+function pattern(
+  z: number,
+  boss: boolean,
+  stage: number,
+  turn: number,
+  id: number,
+): [string, Hazard[]] {
+  const a = (((turn + id) % 4) * Math.PI) / 4;
+  if (outdoors(z)) return ["Burst", [pulse(boss ? 62 : 43)]];
+  if (!boss) {
+    if (z === 1) return ["Spores", [pulse(43)]];
+    if (z === 2) return ["Sear", [line(a, 98, 16)]];
+    return ["Echo", [pulse(88, 35)]];
+  }
+  const second = stage === 2,
+    even = turn % 2 === 0;
+  if (z === 1) {
+    if (second && even) return ["Briar cage", [pulse(168, 47)]];
+    return ["Root slam", [pulse(second ? 97 : 73)]];
+  }
+  if (z === 2) {
+    const r = even ? 0 : Math.PI / 4;
+    const rays = [line(r, 176, 18), line(r + Math.PI / 2, 176, 18)];
+    if (second) rays.push(pulse(51));
+    return [second ? "Molten cross" : "Anvil cross", rays];
+  }
+  const stars: Hazard[] = [pulse(43)];
+  for (let i = 0; i < 6; i++) {
+    const t = (i * Math.PI) / 3 + (even ? 0 : Math.PI / 6);
+    stars.push(
+      pulse(second ? 46 : 33, 0, Math.cos(t) * 103, Math.sin(t) * 103),
+    );
+  }
+  if (second && even) return ["Eclipse", [pulse(180, 49), pulse(22)]];
+  return ["Starfall", stars];
+}
+export function threatened(n: ReturnType<typeof node>, h: Point) {
+  // The guardian's ward keeps its attacks within the inlaid court.
+  if (n.guardian && (h.x < 745 || h.y > 312)) return false;
+  const x = h.x - n.x,
+    y = h.y - n.y;
+  return n.hazards.some((k) => {
+    if (k.kind === "pulse") {
+      const d = Math.hypot(x - k.x, y - k.y);
+      return d <= k.radius && d >= k.hole;
+    }
+    const dx = Math.cos(k.angle),
+      dy = Math.sin(k.angle);
+    return (
+      Math.abs(x * dx + y * dy) <= k.length &&
+      Math.abs(y * dx - x * dy) <= k.width
+    );
+  });
+}
 export function node(w: World, z: number, id: number, now: number) {
   const t = sites[z][id];
   if (!t) throw Error("Unknown destination.");
@@ -354,22 +647,59 @@ export function node(w: World, z: number, id: number, now: number) {
     boss = c === "G";
   const wait = Math.max(0, (r?.until ?? 0) - now);
   const hp = r && !r.until ? r.hp : health(z, c);
-  const name = (c === "g" ? beasts[z] : boss ? bosses[z] : jobs[c]) ?? "";
-  const phase = (now + id * 383) % period(z, boss);
-  const patrol = hostile(c)
-    ? Math.max(
-        0,
-        Math.min(1, (phase - 330) / 300, (period(z, boss) - phase - 640) / 300),
-      )
-    : 0;
+  const index = marks.indexOf(c);
+  const name =
+    index >= 0
+      ? trials[z].marks[index]
+      : ((c === "g" ? beasts[z] : boss ? bosses[z] : jobs[c]) ?? "");
+  const guardian = boss && !outdoors(z);
+  const locked = guardian && !unlocked(w, z, now);
+  const stage = guardian && hp <= health(z, c) / 2 ? 2 : 1;
+  const duration = period(z, boss) - (stage === 2 ? 205 : 0);
+  const transition = guardian ? w["wake/" + z]?.until || 0 : 0;
+  const age = now - transition;
+  const resting = locked || (guardian && age < 1200);
+  const elapsed = transition ? Math.max(0, age - 1200) + 340 : now + id * 383;
+  const phase = elapsed % duration;
+  const turn = Math.floor(elapsed / duration) - (phase < 320 ? 1 : 0);
+  const [move, hazards]: [string, Hazard[]] =
+    hostile(c) && !resting ? pattern(z, boss, stage, turn, id) : ["", []];
+  const warning = guardian ? 880 : 660;
+  const warn = !!hazards.length && phase > duration - warning;
+  const perfect = warn && phase > duration - 445;
+  const impact = !!hazards.length && phase < 320;
+  // Foes hold still throughout the warning and its impact.
+  const drift =
+    hostile(c) && !guardian
+      ? Math.max(
+          0,
+          Math.min(1, (phase - 330) / 300, (duration - phase - warning) / 300),
+        )
+      : 0;
+  const offset = Math.round(19 * drift * Math.sin(now * 0.002 + id));
   return {
     ...t,
-    x: t.x + Math.round(19 * patrol * Math.sin(now * 0.002 + id)),
+    x: t.x + (z === 2 ? 0 : offset),
+    y:
+      t.y +
+      (z === 2
+        ? offset
+        : z === 3
+          ? Math.round(14 * drift * Math.cos(now * 0.002 + id))
+          : 0),
     wait,
     hp,
     name,
     phase,
-    range: boss ? 62 : 43,
+    stage,
+    move,
+    hazards,
+    warn,
+    perfect,
+    impact,
+    locked,
+    resting,
+    guardian,
   };
 }
 export function blocked(
@@ -379,6 +709,7 @@ export function blocked(
   y: number,
   now: number,
 ) {
+  if (stone(w, z, x, y, now)) return true;
   return sites[z].some(
     (s) =>
       "#TH".includes(s.c) &&
@@ -461,6 +792,14 @@ export const create = (look: number) => ({
   anvil: 0,
   cool: 0,
   volley: 0,
+  halls: 1,
+  chain: 0,
+  hit: -1,
+  damage: 0,
+  perfect: false,
+  parried: -1,
+  guardUntil: 0,
+  bearing: 16,
   fish: 0,
   trophy: false,
   runes: 0,
@@ -495,7 +834,11 @@ export const countSeals = (h: Hero) =>
 export const maxHp = (h: Hero) => 20 + 4 * h.pack.coat + (h.champion ? 4 : 0);
 export const reach = (h: Hero) => (h.magic && h.pack.staff ? 170 : 51);
 export const health = (z: number, c: string) =>
-  c === "G" ? 10 + danger(z) * 6 : 2 + danger(z) * 3;
+  c === "G"
+    ? outdoors(z)
+      ? 10 + danger(z) * 6
+      : 18 + z * 12
+    : 2 + danger(z) * 3;
 export type Offer = { code: string; label: string };
 export function offers(h: Hero, c: string): Offer[] {
   const b = h.pack;
@@ -664,6 +1007,18 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
     h.finds[index] = (h.finds[index] || 0) + 1;
     return loot[index][0] + " · " + grades[tier];
   }
+  // Never leave a returning hero trapped behind a resealed door.
+  if (!outdoors(z) && h.x >= door[0] && h.y < 312 && !unlocked(w, z, now)) {
+    Object.assign(h, {
+      x: 675,
+      y: 189,
+      anchor: { x: 675, y: 189 },
+      air: 0,
+      jump: 0,
+    });
+    say("The guardian has returned. The stones have gone dark.");
+    return;
+  }
   if (["sell", "salvage"].includes(action)) {
     check(!!loot[p] && h.finds[p] > 0, "You do not carry that item.");
     if (action === "sell") {
@@ -749,30 +1104,45 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
   }
   if (z && now >= h.air && now - h.roll >= 360 && now - h.hitAt >= 800) {
     for (const t of sites[z]) {
-      if (!hostile(t.c) || distance(t, h) > 90) continue;
+      if (!hostile(t.c) || distance(t, h) > 185) continue;
       const n = node(w, z, t.id, now);
-      if (n.wait || n.phase >= 320 || distance(n, h) > n.range) continue;
+      if (n.wait || !n.impact || !threatened(n, h) || !inSight(w, z, n, h, now))
+        continue;
+      if (h.parried === n.id && now < h.guardUntil) continue;
       h.hitAt = now;
       say(n.name + " hits!");
-      hurt(d * 2 + (n.c === "G" ? 3 : 0));
+      hurt(d * 2 + (n.c === "G" ? 3 : 0) + (n.stage === 2 ? 2 : 0));
       return;
     }
   }
   if (action === "move" || action === "jump") return;
   const magic = !!(h.magic && b.staff);
+  const poised = now - h.attack >= 625;
   if (action === "strike") {
     check(p < 64 && now >= h.cool, "Weapon recovering.");
     h.cool = now + (magic ? 730 : 365);
     h.volley = magic ? 170 : 0;
-    h.face = p;
+    h.face = h.bearing = p;
+    h.chain = magic || now - h.attack > 1100 ? 0 : h.chain % 3;
     h.attack = now;
+    h.hit = -1;
+    h.perfect = false;
+    h.damage = 0;
     let best = Infinity,
       enemy = -1;
     for (const t of sites[z]) {
       if (!hostile(t.c) && t.c !== "b") continue;
       const n = node(w, z, t.id, now),
         dist = distance(n, h);
-      if (n.wait || dist >= best || dist > reach(h)) continue;
+      if (
+        n.wait ||
+        n.locked ||
+        (n.guardian && h.x < 745) ||
+        dist >= best ||
+        dist > reach(h) ||
+        !inSight(w, z, h, n, now)
+      )
+        continue;
       if (
         dist > 10 &&
         Math.cos(angle(p) - Math.atan2(n.y - h.y, n.x - h.x)) <
@@ -783,6 +1153,7 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
       best = dist;
     }
     if (enemy < 0) {
+      h.chain = 0;
       say(magic ? "The bolt fades." : "Your blade cuts the air.");
       return;
     }
@@ -792,10 +1163,18 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
   const n = node(w, z, p, now),
     { c, hp, wait, name } = n;
   check(action === "strike" || near(h, n), "Move closer first.");
+  check(inSight(w, z, h, n, now), "A wall blocks your way.");
   check(action === "strike" || !hostile(c), "Use your weapon.");
   check(!wait, "Already gathered. Try again later.");
   if (action === "use" || action === "strike") {
+    if (marks.includes(c)) {
+      const closed = !unlocked(w, z, now);
+      say(turn(w, z, marks.indexOf(c), now));
+      if (closed && unlocked(w, z, now)) w["wake/" + z] = { hp: 1, until: now };
+      return;
+    }
     if (c === "b" || c === "s") {
+      if (action === "strike") h.chain = 0;
       remove(c === "b" ? 45 * 60000 : 20 * 60000);
       say((c === "b" ? "Smashed barrel" : "Searched luggage") + " · " + drop());
       return;
@@ -840,18 +1219,54 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
       return;
     }
     if (c === "g" || c === "G") {
-      const timed = n.phase > period(z, c === "G") - 445;
+      const guardian = c === "G" && !outdoors(z);
+      if (guardian && n.resting) {
+        h.chain = 0;
+        say("The guardian is shielded. Prepare to dodge.");
+        return;
+      }
+      const timed = n.perfect;
+      h.perfect = timed && poised;
+      if (h.perfect) {
+        h.parried = p;
+        h.guardUntil = now + 765;
+      }
+      h.hit = p;
+      if (!magic) h.chain++;
       const damage =
         (magic ? 5 + Math.floor(b.blade / 2) : 3 + b.blade * 2) +
-        (timed ? 4 : 0);
-      if (hp > damage) {
-        w[keyFor(z, p)] = { hp: hp - damage, until: 0 };
+        (timed ? 4 : 0) +
+        (h.chain === 3 ? 4 : 0);
+      const threshold = health(z, c) / 2;
+      const change = guardian && n.stage === 1 && hp - damage <= threshold;
+      h.damage = change ? hp - threshold : Math.min(hp, damage);
+      if (hp > h.damage) {
+        w[keyFor(z, p)] = { hp: hp - h.damage, until: 0 };
+        if (change) w["wake/" + z] = { hp: 2, until: now };
         say(
-          (timed ? "Perfect! " : "") + name + " · dealt " + damage + " damage.",
+          change
+            ? name +
+                " awakens! Phase II · " +
+                [
+                  "",
+                  "Step inside the thorn ring.",
+                  "Beware the molten core.",
+                  "Stand between the two rings.",
+                ][z]
+            : (h.perfect ? "Parry! " : timed ? "Perfect! " : "") +
+                (h.chain === 3 ? "Finisher! " : "") +
+                name +
+                " · dealt " +
+                h.damage +
+                " damage.",
         );
       } else {
         const boss = c === "G";
         remove(boss ? 120000 : 40000);
+        if (guardian) {
+          w["trial/" + z] = { hp: solved[z], until: now + 120000 };
+          delete w["wake/" + z];
+        }
         h.kills++;
         light();
         if (h.mend && b.ring) h.hp = Math.min(maxHp(h), h.hp + 4);
@@ -875,7 +1290,11 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
     }
     if (gates.includes(c)) {
       warp(h, Number(c));
-      say(places[h.z] + " · Dodge the red flash. Return by the blue gate.");
+      say(
+        outdoors(h.z)
+          ? places[h.z] + " · Dodge the red flash. Return by the blue gate."
+          : trials[h.z].title + " · Inspect the three stones in your journal.",
+      );
       return;
     }
     if (c === "E") {
