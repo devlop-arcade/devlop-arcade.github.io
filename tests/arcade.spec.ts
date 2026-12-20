@@ -272,7 +272,6 @@ test("Fruit Wars touch routes, map selection and direct refresh", async ({
     await expect(page.locator(".fw-lines path")).toHaveCount(1);
     await expect(page.locator(".fw-lines circle").first()).toBeVisible();
     await page.locator('[data-node="0"]').tap();
-    await page.getByText("Stop routes").tap();
     await expect(page.locator(".fw-lines path")).toHaveCount(0);
     expect(
       await page.evaluate(

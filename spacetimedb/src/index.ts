@@ -111,6 +111,11 @@ const emberLots = table(
   { id: t.u32().primaryKey(), key: t.string().unique() },
 );
 const realms = table({}, { id: t.u32().primaryKey(), data: t.string() });
+// Only small lobby metadata needs to reach Friends. Board updates stay in frames.
+const fruitRooms = table(
+  { public: true },
+  { room: t.u32().primaryKey(), capacity: t.u32() },
+);
 const smackRooms = table(
   { public: true },
   { room: t.u32().primaryKey(), lobby: t.string() },
@@ -124,6 +129,7 @@ const db = schema(
   {
     profiles,
     emberLots,
+    fruitRooms,
     smackRooms,
     smackVideo,
     smackSim,
@@ -530,6 +536,7 @@ function exitSeat(
     ctx.db.seats.delete(seat);
   }
   if (!current.host) {
+    ctx.db.fruitRooms.room.delete(current.id);
     ctx.db.smackRooms.room.delete(current.id);
     ctx.db.smackVideo.room.delete(current.id);
     ctx.db.smackSim.room.delete(current.id);
@@ -569,8 +576,14 @@ export const joinMatch = db.reducer(
       )
         throw new SenderError("Already playing");
     }
-    if (participants.length >= spec.maxPlayers)
-      throw new SenderError("Match full");
+    const limit =
+      player.game === "fruit-wars"
+        ? Math.min(
+            spec.maxPlayers,
+            ctx.db.fruitRooms.room.find(room)?.capacity ?? 0,
+          )
+        : spec.maxPlayers;
+    if (participants.length >= limit) throw new SenderError("Match full");
     exitSeat(ctx, player.connection);
     ctx.db.seats.insert({ id: 0, host: room, connection: player.connection });
   },
@@ -597,6 +610,17 @@ export const sendFrame = db.reducer(
       values,
       sent: now,
     };
+    if (session.game === "fruit-wars" && !seat.host) {
+      // Public frame v2 starts with FW2 and the current seat limit.
+      const capacity = values[0] === 0x465732 ? values[1] : 0;
+      if (capacity >= 1 && capacity <= 8) {
+        const current = ctx.db.fruitRooms.room.find(seat.id);
+        const meta = { room: seat.id, capacity };
+        if (!current) ctx.db.fruitRooms.insert(meta);
+        else if (current.capacity !== capacity)
+          ctx.db.fruitRooms.room.update(meta);
+      } else ctx.db.fruitRooms.room.delete(seat.id);
+    }
     if (prior) ctx.db.signals.seat.update(data);
     else ctx.db.signals.insert(data);
   },

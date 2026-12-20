@@ -27,3 +27,9 @@ Import the SVG utilities from ./kit/pixels.js. sprite, gear, spark, pipe, group,
 The hub resolves ./kit/pixels.js to its canonical version and supplies the shared CSS. Standalone games import ./kit/theme.css in index.html. Use `npm run sync:kit -- slug` in the hub to refresh the standalone copy. Review and commit the game separately.
 
 Emberdeep uses [persistent world state](emberdeep.md) instead of temporary match frames. Only its route receives the world capability.
+
+### Fullscreen and touch
+
+The hub keeps #board mounted when a player selects Fullscreen. The active #game-stage has the is-fullscreen class. Its #board supplies a CSS size container named play, already inset for the toolbar and device safe area. Use container queries with cqw and cqh to fit your game. Leave room for the exit control. A game that needs a scrollable inventory should scroll that panel internally. Keep inputs selectable and apply touch-action none only to active play surfaces. Clear pending gestures on cancellation, resizing, focus loss and unmount.
+
+Fruit Wars uses public numeric frames beginning with 0x465732 and the current seat limit. Only the host updates the fruitRooms record that Friends subscribes to. The server clamps the limit to the approved registry size and removes the record when the host leaves. The host keeps bot replacements and guest acknowledgements in stable player slots.

@@ -54,15 +54,15 @@
     {
       "id": "fruit-wars",
       "name": "Fruit Wars",
-      "description": "Command fruit armies. Transform your outposts and capture the rival crown.",
+      "description": "Lead an orchard army. Capture crowns with up to eight players.",
       "repository": "devlop-arcade/fruit-wars",
       "path": "/fruit-wars/",
-      "version": "05262def77de64fb7acc0a38875a877614dd1df4",
-      "maxPlayers": 2,
+      "version": "710c13a6d99408e7e36a1903b0464423519f4b84",
+      "maxPlayers": 8,
       "maxScore": 10000,
       "offline": false,
       "enabled": true,
-      "bundle": "3f61084c9706722421201c3735c649e1451e6674f17889c491628e7c801b2323"
+      "bundle": "dbe515b3a5d05e6b0ed718bc7b5f70c7c2512a35e1f3b74ae2e9bb74ce2d82ff"
     }
   ]
 }

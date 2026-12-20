@@ -68,6 +68,7 @@ const connect = (token: string) =>
             tables.leaderboard,
             tables.activity,
             tables.frames,
+            tables.fruitRooms,
             tables.smackRooms,
             tables.smackVideo,
             tables.myHeroes,
@@ -195,6 +196,39 @@ await a.reducers.playAs({ slot: 0, game: "" });
 await b.reducers.playAs({ slot: 0, game: "" });
 console.log("Public watch, authenticated join, full room and teardown passed");
 {
+  // Fill an eight-seat board with independent authenticated connections.
+  const play = { game: "fruit-wars", slot: 0 };
+  await a.reducers.playAs(play);
+  const extra = await Promise.all(
+    Array.from({ length: 8 }, async (_, i) => {
+      const client = await connect((await identity()).token);
+      await client.reducers.heartbeat({ game: "" });
+      await client.reducers.setName({ name: "Guest " + i });
+      await client.reducers.playAs(play);
+      return client;
+    }),
+  );
+  const room = [...a.db.activity.iter()].find(
+    (p) => p.name === "Alice" && p.game === play.game,
+  )!.room;
+  const join = { room, slot: 0 };
+  await assert.rejects(extra[0].reducers.joinMatch(join), /Match full/);
+  await a.reducers.sendFrame({ slot: 0, values: [0x465732, 8] });
+  await wait(() => w.db.fruitRooms.room.find(room)?.capacity === 8);
+  for (const c of extra.slice(0, 7)) await c.reducers.joinMatch(join);
+  await assert.rejects(extra[7].reducers.joinMatch(join), /Match full/);
+  await extra[1].reducers.sendFrame({ slot: 0, values: [0x465732, 1] });
+  assert.equal(extra[1].db.fruitRooms.room.find(room)?.capacity, 8);
+  await extra[0].reducers.playAs({ slot: 0, game: "" });
+  await extra[7].reducers.joinMatch(join);
+  await a.reducers.playAs({ slot: 0, game: "" });
+  await wait(() => w.db.fruitRooms.count() === 0n);
+  for (const c of extra) c.disconnect();
+  console.log(
+    "Eight Fruit Wars seats, guest frame isolation, overflow and cleanup passed",
+  );
+}
+{
   const game = "smack-town";
   await a.reducers.playAs({ game, slot: avery });
   await b.reducers.playAs({ game, slot: 0 });
@@ -318,6 +352,7 @@ console.log("Presence, authorization, private queue and unsubscribe passed");
 import { browserCheck } from "./browser";
 await browserCheck(
   database,
+  (await identity()).token,
   (await identity()).token,
   (await identity()).token,
 );

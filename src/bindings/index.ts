@@ -54,6 +54,7 @@ import VentureReducer from "./venture_reducer";
 import ActivityRow from "./activity_table";
 import ExplorersRow from "./explorers_table";
 import FramesRow from "./frames_table";
+import FruitRoomsRow from "./fruit_rooms_table";
 import LeaderboardRow from "./leaderboard_table";
 import MyHeroesRow from "./my_heroes_table";
 import MyProfilesRow from "./my_profiles_table";
@@ -69,6 +70,17 @@ import SmackVideoRow from "./smack_video_table";
 
 /** The schema information for all tables in this module. This is defined the same was as the tables would have been defined in the server. */
 const tablesSchema = __schema({
+  fruitRooms: __table({
+    name: 'fruit_rooms',
+    indexes: [
+      { accessor: 'room', name: 'fruit_rooms_room_idx_btree', algorithm: 'btree', columns: [
+        'room',
+      ] },
+    ],
+    constraints: [
+      { name: 'fruit_rooms_room_key', constraint: 'unique', columns: ['room'] },
+    ],
+  }, FruitRoomsRow),
   smackRooms: __table({
     name: 'smack_rooms',
     indexes: [

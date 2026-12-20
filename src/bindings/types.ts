@@ -79,6 +79,12 @@ export type Family = __Infer<typeof Family>;
 export const Frames = __t.object("Frames", {});
 export type Frames = __Infer<typeof Frames>;
 
+export const FruitRooms = __t.object("FruitRooms", {
+  room: __t.u32(),
+  capacity: __t.u32(),
+});
+export type FruitRooms = __Infer<typeof FruitRooms>;
+
 export const GameFrame = __t.object("GameFrame", {
   room: __t.u32(),
   seat: __t.u32(),

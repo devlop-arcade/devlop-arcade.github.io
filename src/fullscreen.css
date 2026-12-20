@@ -1,0 +1,200 @@
+#game-stage {
+  min-width: 0;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#board :is(input, textarea, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+#board :is(canvas, .ed-view, .ed-controls, .meadow, .st-field, .fw-board) {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.game-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+  flex: none;
+}
+.game-toolbar :is(a, button) {
+  min-height: 44px;
+  font-size: 15px;
+  gap: 7px;
+}
+.game-toolbar button {
+  color: var(--aqua);
+}
+.game-toolbar strong {
+  color: var(--gold);
+  font: 24px/1 var(--display);
+}
+#game-stage:not(.is-fullscreen) .game-toolbar :is(strong, .lucide-minimize),
+#game-stage.is-fullscreen .game-toolbar :is(a, .lucide-maximize) {
+  display: none;
+}
+html.game-full,
+html.game-full body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#game-stage.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  background: #0e1018;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.is-fullscreen .game-toolbar {
+  padding: 0 12px;
+  background: #191b26;
+  box-shadow: inset 0 -1px #624830;
+}
+.is-fullscreen #board {
+  flex: 1;
+  min-height: 0;
+  container: play / size;
+  overflow: hidden;
+}
+.is-fullscreen #board:has(.ed) {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#game-stage.is-fullscreen .ed:has(.ed-grid) .ed-heading {
+  display: none;
+}
+#game-stage.is-fullscreen .ed-map {
+  top: 0;
+}
+#game-stage.is-fullscreen .ed-info {
+  max-height: calc(100cqh - 70px);
+}
+#game-stage.is-fullscreen .st-shell {
+  height: 100%;
+}
+#game-stage.is-fullscreen .st-shell iframe {
+  min-height: 0;
+  flex: 1;
+}
+#game-stage.is-fullscreen .st-bar button:last-child {
+  display: none;
+}
+#game-stage.is-fullscreen .spark-tap {
+  max-width: 1000px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#game-stage.is-fullscreen .st-box {
+  flex: 1;
+  min-height: 0;
+}
+#game-stage.is-fullscreen .st-field {
+  height: 100%;
+}
+#game-stage.is-fullscreen .whack {
+  width: min(100%, 100cqh - 132px);
+  position: relative;
+  top: 50%;
+  transform: translateY(-50%);
+}
+@container play (max-height:560px) {
+  #game-stage .whack {
+    width: min(100%, 100cqh - 76px);
+  }
+  #game-stage .whack :is(.controls, .stats) {
+    padding: 2px 0;
+    font-size: 19px;
+  }
+  #game-stage .curtain div {
+    width: 90%;
+    padding: 3%;
+  }
+  #game-stage .curtain svg,
+  #game-stage .st-modal svg {
+    display: none;
+  }
+  #game-stage .curtain h2 {
+    font-size: 27px;
+  }
+  #game-stage .whack p {
+    font-size: 12px;
+  }
+  #game-stage .st-stats {
+    margin-bottom: 2px;
+  }
+  #game-stage .st-stats div {
+    padding: 2px;
+  }
+  #game-stage .st-stats b {
+    font-size: 22px;
+  }
+  #game-stage .st-modal {
+    gap: 4px;
+    padding: 6px;
+  }
+  #game-stage .st-modal h2 {
+    font-size: 38px;
+  }
+  #game-stage .st-modal p {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  #game-stage .st-footer {
+    margin: 0 6px;
+  }
+  #game-stage .ed-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 39%);
+    gap: 6px;
+  }
+  #game-stage .ed :is(.ed-location, .ed-controls, .ed-note, .ed-quick) {
+    padding: 4px 8px;
+  }
+  #game-stage .ed .ed-view {
+    max-width: calc((100cqh - 145px) * 1.54);
+    margin: auto;
+  }
+  #game-stage .ed .ed-map {
+    position: static;
+  }
+}
+@container play (max-height:320px) {
+  #game-stage .curtain p,
+  #game-stage .st-modal small {
+    display: none;
+  }
+}
+@container play (max-width:560px) {
+  #game-stage .ed-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #game-stage .ed .ed-view {
+    max-width: 100%;
+  }
+  #game-stage .ed-info {
+    max-height: none;
+  }
+}
+#game-stage.is-fullscreen .st-shell .st-bar {
+  height: auto;
+  flex: none;
+}
+@container play (max-height:360px) {
+  #game-stage .whack :is(.stats, .controls) {
+    min-width: min(93cqw, 310px);
+    margin-inline: 50%;
+    transform: translateX(-50%);
+    gap: 12px;
+  }
+}

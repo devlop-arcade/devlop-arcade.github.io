@@ -66,4 +66,6 @@ Use `npm run new:game -- your-slug "Your title"`. Follow [the game guide](docs/c
 
 ### Fruit Wars
 
-[Play the arcade edition](https://devlop-arcade.github.io/fruit-wars/) or open its [private source](https://github.com/devlop-arcade/fruit-wars). This two-seat adaptation of [seven-cycle-chess](https://github.com/kjhunkler/seven-cycle-chess) uses hub presence and public numeric frames. Join starts a fresh duel against the host on the selected board. Watch is read-only. The host simulates the battle and checks orders. Host departure ends the match. Faster victories earn more points on the casual leaderboard. There is no separate lobby or game login.
+[Play the arcade edition](https://devlop-arcade.github.io/fruit-wars/) or open its [private source](https://github.com/devlop-arcade/fruit-wars). This adaptation of [seven-cycle-chess](https://github.com/kjhunkler/seven-cycle-chess) supports 11 maps and two to eight armies. Grand orchard starts with four. Choose Teams on a four-, six- or eight-army board. Friends can replace live bots without restarting a round. Watch is read-only. The host checks orders and simulates the match until leaving. Faster victories earn more points on the casual leaderboard.
+
+Tap two linked posts or drag between them to send troops. Tap an active post to cancel. Hold and slide to a fruit to change production, or select a post and use the fruit row. The hub offers Fullscreen in every game and fills the available window when the browser lacks native support.

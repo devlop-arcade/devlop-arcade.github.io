@@ -354,6 +354,9 @@ export async function init(update: () => void) {
           table.onInsert(change);
           table.onDelete(change);
         }
+        c.db.fruitRooms.onInsert(change);
+        c.db.fruitRooms.onDelete(change);
+        c.db.fruitRooms.onUpdate(change);
         c.db.smackRooms.onUpdate(change);
         c.db.smackVideo.onUpdate(change);
         let beating = false;
@@ -414,6 +417,7 @@ export async function init(update: () => void) {
             tables.leaderboard,
             tables.activity,
             tables.smackRooms,
+            ...(path === "/friends/" ? [tables.fruitRooms] : []),
             ...(activeGame?.id === "smack-town" && signed && !watching
               ? [tables.mySmackSeats]
               : []),

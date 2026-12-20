@@ -8,6 +8,7 @@ export async function browserCheck(
   database: string,
   first: string,
   second: string,
+  third: string,
 ) {
   process.env.VITE_CLIENT_ID = "local";
   process.env.VITE_DB_URI =
@@ -71,7 +72,7 @@ export async function browserCheck(
       b.locator(".friend").filter({ hasNotText: "Bob" }),
     ).toContainText("Apple");
     await smackBrowser(a,b,browser);
-    await fruitBrowser(a, b, browser);
+    await fruitBrowser(a, b, browser, await enter(third, "Citrus"));
     await worldBrowser(a, b, browser);
     await interruptWorld(a);
     await renewWorld(a, first);

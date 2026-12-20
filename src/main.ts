@@ -3,6 +3,8 @@ import "../kit/theme.css";
 import { emblem } from "../kit/pixels.js";
 import { leaderboard } from "./leaderboard";
 import "./style.css";
+import "./fullscreen.css";
+import { enableFullscreen } from "./fullscreen";
 import {
   createIcons,
   House,
@@ -16,6 +18,8 @@ import {
   Play,
   ArrowRight,
   Star,
+  Maximize,
+  Minimize,
   ChevronLeft,
 } from "lucide";
 import games from "virtual:games";
@@ -60,6 +64,8 @@ const icons = () =>
       Play,
       ArrowRight,
       Star,
+      Maximize,
+      Minimize,
       ChevronLeft,
     },
   });
@@ -294,7 +300,11 @@ if (path === "/") {
  <div id="live-fights"></div><section id="rankings"></section><div class="heading"><h2>Your games</h2><a href="/games/">View all ${icon("arrow-right")}</a></div>${grid}`;
 } else if (path === "/games/") article.innerHTML = "<h2>Games</h2>" + grid;
 else if (game) {
-  article.innerHTML = `<a class="back" href="/games/">${icon("chevron-left")} Games</a><div class="game-layout" data-game="${game.id}"><div id="board"></div><section id="rankings"></section></div>`;
+  article.innerHTML = `<div class="game-layout" data-game="${game.id}"><div id="game-stage">
+    <div class="game-toolbar"><a class="back" href="/games/">${icon("chevron-left")} Games</a>
+    <strong>${game.name}</strong><button id="game-fullscreen" aria-pressed="false">${icon("maximize")}${icon("minimize")}<span>Fullscreen</span></button></div>
+    <div id="board"></div></div><section id="rankings"></section></div>`;
+  enableFullscreen($("#game-stage"));
   window.addEventListener("pagehide", () => dispose(), { once: true });
 } else if (path === "/callback/")
   article.textContent = auth
@@ -392,7 +402,10 @@ function update() {
         action("Watch");
         if (
           spec.id === "emberdeep" ||
-          activity.filter((m) => m.room === p.room).length < spec.maxPlayers
+          activity.filter((m) => m.room === p.room).length <
+            (spec.id === "fruit-wars"
+              ? (db?.db.fruitRooms.room.find(p.room)?.capacity ?? 0)
+              : spec.maxPlayers)
         )
           action("Join");
       }
