@@ -283,3 +283,13 @@ test("Fruit Wars touch routes, map selection and direct refresh", async ({
     await ctx.close();
   }
 });
+
+test("desktop leaderboard tabs stay within their column", async ({ page }) => {
+  for (const route of ["fruit-wars", "spark-tap"]) {
+    await page.goto("/" + route + "/");
+    await expect(page.locator("#board").first()).toBeVisible();
+    const width = await page.locator("#board").evaluate((el) => el.clientWidth);
+    expect(width).toBeGreaterThan(500);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+  }
+});

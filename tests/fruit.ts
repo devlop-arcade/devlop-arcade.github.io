@@ -21,6 +21,9 @@ export async function fruitBrowser(a: Page, b: Page, browser: Browser) {
     await expect(b.locator(".fw-mode")).toHaveText("Live duel");
     await expect(guest.locator(".fw-right")).toHaveText("Berry");
     await b.locator('[data-node="1"]').click();
+    await expect(b.locator(".fw-types button[aria-pressed=true]")).toHaveCount(
+      1,
+    );
     const next = await b
       .locator(".fw-types button[aria-pressed=false]")
       .first()
