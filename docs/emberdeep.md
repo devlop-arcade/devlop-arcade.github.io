@@ -6,7 +6,7 @@
 
 Hearthwick has six villagers and three dungeon gates. Each leads to a different persistent shared dungeon in the same SpacetimeDB database. They are logical zones on one service. No match host, code, private instance or process per party is needed. The registry seat limit is for room games. It does not cap this world. Join uses the selected player’s ephemeral seat to highlight that player and guide travel through the relevant gate. Players keep their own position, including after the other person leaves.
 
-The database commits every step, transaction, kill and harvest. It retains one hero per identity and profile slot, including their current location, inventory, vault, quest state and renown. Offline heroes disappear from public presence. Depleted resources use server timestamps. Their clocks continue while empty without a per-second scheduled job. Enemies retain partial damage until killed and reset at their respawn deadline. A player can wave or spend a tonic to heal a neighbor. Standing inside a marked enemy strike during its impact window costs HP. The client ticks even if the player is standing still near a foe. The final strike earns the reward. There is no PvP or player trading.
+The database commits every step, transaction, kill and harvest. It retains one hero per identity and profile slot, including their current location, inventory, vault, quest state and renown. Offline heroes disappear from public presence. Depleted resources use server timestamps. Their clocks continue while empty without a per-second scheduled job. Enemies retain partial damage until killed and reset at their respawn deadline. A player can wave or spend a tonic to heal a neighbor. Standing inside a marked enemy strike during its impact window costs HP. The client ticks even if the player is standing still near a foe. The final strike earns the reward. There is no PvP. Players can trade finds at the market.
 
 ## Integration
 
@@ -17,3 +17,9 @@ To edit the game, clone its private repo beside the hub. Use Node 24 and run `np
 ## The lost ferry
 
 The overhead world uses continuous coordinates, directed movement, rolls and jumps. The public numeric position packs x, y, facing and airborne state. Old heroes enter the central square with their pack and vault. Resource keys use a new land namespace. Keep each region’s site order stable. Three trails lead to Willowmere, Coppersong Vale and Frostfell. The beacon is a permanent collective project. Hero finds are private until explicitly traded. Barrels and luggage stay depleted across logouts. Night returns on a twelve-minute cycle.
+
+## Lantern nights and equipment
+
+Each game command is validated on the server. Staff bolts resolve along a narrow cone, blade swings in a short arc, and a perfect hit lands during the last 445 ms of a warning. Jump and roll windows use server time. Combat advances with submitted actions, including automatic nearby movement ticks while the app is open. There is no combat simulation for disconnected players. Public appearance includes equipped items.
+
+Ferry repairs, village projects and nightly lantern count live in the public realm data. The shared market has 99 slots. Only the item index and fixed price appear publicly. The private emberLots table maps each open listing to a hero. The server escrows a single find and settles both heroes and the world atomically. A withdrawal or completed purchase removes the slot. Sale proceeds go into the seller’s vault. No payments or external services are involved.

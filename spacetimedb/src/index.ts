@@ -6,6 +6,8 @@ import {
   maxHp,
   restore,
   visible,
+  consign,
+  settle,
   type Hero,
   type World,
 } from "./ember";
@@ -104,6 +106,10 @@ const adventurers = table(
     wave: t.u64(),
   },
 );
+const emberLots = table(
+  {},
+  { id: t.u32().primaryKey(), key: t.string().unique() },
+);
 const realms = table({}, { id: t.u32().primaryKey(), data: t.string() });
 const smackRooms = table(
   { public: true },
@@ -117,6 +123,7 @@ const smackSim = table({}, { room: t.u32().primaryKey(), state: t.string() });
 const db = schema(
   {
     profiles,
+    emberLots,
     smackRooms,
     smackVideo,
     smackSim,
@@ -686,7 +693,39 @@ export const venture = db.reducer(
     const w: World = JSON.parse(realm?.data ?? "{}"),
       h: Hero = restore(JSON.parse(old.data));
     const previous = h.renown;
-    if (action === "aid") {
+    // Only an item and its fixed price enter the public world. The owner stays private.
+    if (action === "list" || action === "purchase" || action === "withdraw") {
+      try {
+        if (action === "list") {
+          let id = 1;
+          while (id <= 99 && ctx.db.emberLots.id.find(id)) id++;
+          if (id > 99) throw Error("The market is full today.");
+          consign(h, w, id, target);
+          ctx.db.emberLots.insert({ id, key });
+        } else {
+          const id = Math.floor(target / 32),
+            item = target % 32;
+          const lot = ctx.db.emberLots.id.find(id);
+          if (!lot || (lot.key === key) !== (action === "withdraw"))
+            throw Error("Listing unavailable.");
+          const vendor = ctx.db.adventurers.key.find(lot.key);
+          if (!vendor) throw Error("Seller unavailable.");
+          const seller =
+            vendor.key === key ? h : restore(JSON.parse(vendor.data));
+          settle(h, seller, w, id, item);
+          if (seller !== h)
+            ctx.db.adventurers.key.update({
+              ...vendor,
+              data: JSON.stringify(seller),
+            });
+          ctx.db.emberLots.id.delete(id);
+        }
+      } catch (error) {
+        throw new SenderError(
+          error instanceof Error ? error.message : "Market closed.",
+        );
+      }
+    } else if (action === "aid") {
       const seat = ctx.db.seats.id.find(target);
       const peer = seat && ctx.db.sessions.connection.find(seat.connection);
       if (!peer || peer.game !== game)

@@ -44,6 +44,12 @@ export const DungeonState = __t.object("DungeonState", {
 });
 export type DungeonState = __Infer<typeof DungeonState>;
 
+export const EmberLots = __t.object("EmberLots", {
+  id: __t.u32(),
+  key: __t.string(),
+});
+export type EmberLots = __Infer<typeof EmberLots>;
+
 export const Explorer = __t.object("Explorer", {
   seat: __t.u32(),
   p: __t.u32(),

@@ -73,6 +73,26 @@ export async function sharedWorld(
     }
     throw Error("Failed to reach destination");
   };
+  const seller = Object.keys(saved).length ? a : b;
+  const sample = Number(Object.keys(hero(seller).finds)[0]);
+  await assert.rejects(act(seller, "list", sample));
+  await travel(seller, 478, 285);
+  await act(seller, "list", sample);
+  const listing = hero(seller).lot;
+  assert.ok(listing > 0);
+  await wait(
+    () =>
+      !!JSON.parse([...observer.db.realmState.iter()][0].data)[
+        "market/" + listing
+      ],
+  );
+  await assert.rejects(
+    act(seller === a ? b : a, "withdraw", listing * 32 + sample),
+  );
+  await act(seller, "withdraw", listing * 32 + sample);
+  await assert.rejects(act(seller, "withdraw", listing * 32 + sample));
+  assert.equal(hero(seller).finds[sample], 1);
+  await travel(seller, 356, 307, 6);
   const gate = sites[0][locate(0, "1")];
   await Promise.all(
     [a, b].map(async (c) => {
@@ -87,6 +107,10 @@ export async function sharedWorld(
   const read = () => JSON.parse([...b.db.realmState.iter()][0].data)[key];
   const attack = async (c: DbConnection) => {
     for (let i = 0; i < 8; i++) {
+      if (!read()) {
+        while (node({}, 1, id, Date.now() + 120).phase > 1450)
+          await new Promise((r) => setTimeout(r, 65));
+      }
       const h = hero(c),
         enemy = node({}, 1, id, Date.now() + 115);
       await act(c, "strike", bearing(enemy.x - h.x, enemy.y - h.y));

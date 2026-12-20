@@ -183,3 +183,31 @@ test("SmackTown mobile practice uses only the arcade session and stays out of of
     ),
   ).toBeFalsy();
 });
+
+test("Emberdeep touch movement, loot and fishing at the ferry", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:4180",
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await page.goto("/emberdeep/");
+  await page.getByText("Try solo").tap();
+  await page.locator('[data-do="interact"]').tap();
+  await expect(page.locator(".ed-note")).toContainText("Smashed barrel");
+  await page.locator('[data-do="pack"]').tap();
+  await page.locator('[data-do^="salvage-"]').first().tap();
+  await expect(page.locator(".ed-note")).toContainText("scrap");
+  await page.locator('[data-do="journal"]').tap();
+  await page.getByText(/^Fish\s*›/).tap();
+  await page.locator('[data-do="trade-cast"]').tap();
+  await expect(page.locator(".ed-skill")).toContainText("Reel now!", {
+    timeout: 6500,
+  });
+  await page.locator('[data-do="trade-reel"]').tap();
+  await expect(page.locator(".ed-note")).toContainText(/Hooked|got away/);
+  await context.close();
+});

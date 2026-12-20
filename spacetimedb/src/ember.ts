@@ -12,7 +12,7 @@ export const danger = (z: number) => (z >= 4 ? z - 3 : z);
 export const outdoors = (z: number) => !z || z >= 4;
 export const gates = "123456";
 export const dayLength = 12 * 60 * 1000;
-export const night = (now: number) => now % dayLength >= dayLength * 0.64;
+export const night = (now: number) => now % dayLength >= dayLength * 0.625;
 export const hour = (now: number) =>
   ["Dawn", "Day", "Day", "Day", "Dusk", "Night", "Night", "Night"][
     Math.floor(((now % dayLength) / dayLength) * 8)
@@ -49,6 +49,80 @@ export const yieldOf = (i: number) => [1, 2, 4, 9][rarity(i)];
 export const beacon = (w: World) => w.beacon?.hp ?? 0;
 export const goal = 12;
 
+export const relicGear = [
+  {
+    id: "staff",
+    name: "Stormglass staff",
+    cost: 2,
+    coins: 3,
+    story:
+      "Fire focused bolts across the river. Cast during a flash for extra damage.",
+  },
+  {
+    id: "boots",
+    name: "Swallow boots",
+    cost: 4,
+    coins: 5,
+    story: "Jump again in midair. Hold a direction to cross the river.",
+  },
+  {
+    id: "ring",
+    name: "Ring of springs",
+    cost: 5,
+    coins: 7,
+    story: "Restore 4 HP after each monster kill.",
+  },
+] as const;
+export const eventDay = (now: number) => Math.floor(now / dayLength);
+export const lights = (w: World, now: number) =>
+  w.lanterns?.until === eventDay(now) ? w.lanterns.hp : 0;
+export const festival = (w: World, now: number) => lights(w, now) >= 5;
+export const bite = (start: number) => 1500 + (start % 1600);
+export const marketPrice = (id: number) =>
+  price(id) + Math.ceil(price(id) * 0.5);
+export const lotKey = (id: number) => "market/" + id;
+export const atMarket = (h: Hero) =>
+  sites[h.z].some((n) => n.c === "M" && near(n, h));
+export function consign(h: Hero, w: World, id: number, item: number) {
+  if (
+    !atMarket(h) ||
+    h.lot ||
+    !loot[item] ||
+    !(h.finds[item] > 0) ||
+    w[lotKey(id)]
+  )
+    throw Error("Unavailable trade.");
+  if (!--h.finds[item]) delete h.finds[item];
+  h.lot = id;
+  w[lotKey(id)] = { hp: item, until: marketPrice(item) };
+  h.note =
+    "Listed " + loot[item][0] + ". Proceeds go directly to your home vault.";
+}
+export function settle(
+  h: Hero,
+  seller: Hero,
+  w: World,
+  id: number,
+  item: number,
+) {
+  const lot = w[lotKey(id)];
+  if (!atMarket(h) || !lot || lot.hp !== item || seller.lot !== id)
+    throw Error("This listing has changed.");
+  if (seller === h) h.note = "Listing withdrawn.";
+  else {
+    if (h.pack.coins < lot.until)
+      throw Error("You need " + lot.until + " coins.");
+    h.pack.coins -= lot.until;
+    seller.vault.coins += lot.until;
+    seller.note =
+      loot[item][0] + " sold! +" + lot.until + " coins in your vault.";
+    h.note = "Bought " + loot[item][0] + ".";
+  }
+  h.finds[item] = (h.finds[item] || 0) + 1;
+  seller.lot = 0;
+  delete w[lotKey(id)];
+}
+
 export function restore(h: Hero) {
   if (!Number.isFinite(h.x)) warp(h, 0);
   h.hitAt ??= 0;
@@ -60,6 +134,21 @@ export function restore(h: Hero) {
   h.vault.scrap ??= 0;
   h.runes ??= 0;
   h.sage ??= false;
+  h.boons ??= 0;
+  for (const piece of relicGear) {
+    h.pack[piece.id] ??= 0;
+    h.vault[piece.id] ??= 0;
+  }
+  h.magic ??= false;
+  h.spring ??= false;
+  h.mend ??= false;
+  h.lot ??= 0;
+  h.cast ??= 0;
+  h.anvil ??= 0;
+  h.fish ??= 0;
+  h.trophy ??= false;
+  h.cool ??= 0;
+  h.volley ??= 0;
   return h;
 }
 export const jobs: Record<string, string> = {
@@ -70,6 +159,9 @@ export const jobs: Record<string, string> = {
   s: "Lost luggage",
   L: "The old beacon",
   i: "Wayside inscription",
+  D: "Juniper’s mill",
+  U: "The copper kiln",
+  V: "The snowbound chapel",
   P: "Ferry dock",
   H: "Home",
   F: "Fern · Forester",
@@ -222,6 +314,12 @@ function build(z: number) {
     if ((c === "#" || c === "T") && roads(z, x, y) < 28) continue;
     put(c, x, y);
   }
+  if (z >= 4) {
+    // Append, never reorder old harvest and combat IDs.
+    let y = mid + 109;
+    while (a.some((t) => distance(t, { x: 130, y }) < 58)) y += 8;
+    put("DUV"[z - 4], 130, y);
+  }
   return a;
 }
 export const sites = places.map((_, z) => build(z));
@@ -317,7 +415,12 @@ export function visible(h: Hero, now: number) {
   return (
     Math.round(h.x) +
     2048 * Math.round(h.y) +
-    4194304 * (h.face + 64 * (h.air > now ? (lift > 8 ? 1 : 0) : 0))
+    4194304 *
+      (h.face +
+        (h.magic ? 128 : 0) +
+        (h.spring ? 256 : 0) +
+        (h.mend ? 512 : 0) +
+        64 * (h.air > now ? (lift > 8 ? 1 : 0) : 0))
   );
 }
 export function unpack(p: number) {
@@ -325,12 +428,18 @@ export function unpack(p: number) {
     x: p % 2048,
     y: (p >>> 11) % 2048,
     face: (p >>> 22) % 64,
-    airborne: !!(p >>> 28),
+    airborne: !!((p >>> 28) & 1),
+    magic: !!((p >>> 29) & 1),
+    spring: !!((p >>> 30) & 1),
+    mend: !!(p >>> 31),
   };
 }
 export type NodeState = { hp: number; until: number };
 export type World = Record<string, NodeState>;
 export const bag = () => ({
+  staff: 0,
+  boots: 0,
+  ring: 0,
   scrap: 0,
   wood: 0,
   ore: 0,
@@ -344,8 +453,19 @@ export const bag = () => ({
 export const create = (look: number) => ({
   finds: {} as Record<number, number>,
   stored: {} as Record<number, number>,
+  magic: false,
+  spring: false,
+  mend: false,
+  lot: 0,
+  cast: 0,
+  anvil: 0,
+  cool: 0,
+  volley: 0,
+  fish: 0,
+  trophy: false,
   runes: 0,
   sage: false,
+  boons: 0,
   look,
   z: 0,
   ...spawn(0),
@@ -373,7 +493,7 @@ export type Hero = ReturnType<typeof create>;
 export const countSeals = (h: Hero) =>
   [1, 2, 4].filter((k) => h.seals & k).length;
 export const maxHp = (h: Hero) => 20 + 4 * h.pack.coat + (h.champion ? 4 : 0);
-export const reach = (h: Hero) => 51;
+export const reach = (h: Hero) => (h.magic && h.pack.staff ? 170 : 51);
 export const health = (z: number, c: string) =>
   c === "G" ? 10 + danger(z) * 6 : 2 + danger(z) * 3;
 export type Offer = { code: string; label: string };
@@ -429,8 +549,61 @@ export function offers(h: Hero, c: string): Offer[] {
               : "Take quest · three guardians",
         },
       ];
+    case "D":
+    case "U":
+    case "V":
+      return [
+        {
+          code: "restore",
+          label: [
+            "Mend the wheel · 3 wood",
+            "Rebuild the flue · 3 ore",
+            "Relight the altar · 2 tonics",
+          ][h.z - 4],
+        },
+        {
+          code: "blessing",
+          label: [
+            "Collect flour money · 15 coins",
+            "Take tempered steel · 6 scrap",
+            "Receive the blessing · 3 tonics",
+          ][h.z - 4],
+        },
+      ];
+    case "P":
+      return [
+        {
+          code: "ferry",
+          label: h.z ? "Sail to the east bank" : "Take the boat to Willowmere",
+        },
+        ...[13, 14, 15].map((i) => ({
+          code: "give" + i,
+          label: "Donate " + loot[i][0],
+        })),
+        { code: "cast", label: "Cast line" },
+        { code: "reel", label: "Reel in" },
+        {
+          code: "catch",
+          label: h.trophy
+            ? "Angler’s medal earned"
+            : "Claim reward · catch 3 fish (" + Math.min(h.fish, 3) + "/3)",
+        },
+      ];
     case "B":
-      return [upgrade("blade", "Blade"), upgrade("coat", "Armor")];
+      return [
+        ...relicGear.map((g) => ({
+          code: g.id,
+          label:
+            g.name +
+            (b[g.id]
+              ? " · owned"
+              : " · " + g.cost + " scrap + " + g.coins + " coins"),
+        })),
+        { code: "temper", label: "Heat scrap · timing challenge" },
+        { code: "hammer", label: "Hammer now" },
+        upgrade("blade", "Blade"),
+        upgrade("coat", "Armor"),
+      ];
     case "M":
       return [
         { code: "trade", label: "Sell 1 relic · earn 16 coins" },
@@ -470,11 +643,15 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
     b.coins += coins;
     h.renown += renown;
   };
+  function light() {
+    if (night(now) && !festival(w, now))
+      w.lanterns = { hp: lights(w, now) + 1, until: eventDay(now) };
+  }
   function drop(boss = false) {
     const roll = (Math.floor(now / 137) + p * 37 + z * 11) % 100;
     const tier = boss
       ? Math.max(2, roll > 79 ? 3 : 2)
-      : roll < (beacon(w) >= goal ? 8 : 3)
+      : roll < (beacon(w) >= goal ? 8 : 3) + (festival(w, now) ? 12 : 0)
         ? 3
         : roll < 15
           ? 2
@@ -506,6 +683,8 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
   function hurt(amount: number) {
     h.hp -= Math.max(1, amount - h.pack.coat);
     if (h.hp <= 0) {
+      h.magic = h.mend = h.spring = false;
+      h.cast = h.anvil = 0;
       h.pack = bag();
       h.finds = {};
       warp(h, 0);
@@ -515,6 +694,14 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
         "You fell. All carried items and gear were lost. Your vault is safe.",
       );
     } else say(h.note + "  −" + Math.max(1, amount - h.pack.coat) + " HP");
+  }
+  if (action === "equip") {
+    const piece = relicGear[p];
+    check(!!piece && !!b[piece.id], "You need that piece of gear.");
+    const slot = (["magic", "spring", "mend"] as const)[p];
+    h[slot] = !h[slot];
+    say((h[slot] ? "Equipped " : "Removed ") + piece.name + ".");
+    return;
   }
   if (action === "wave") {
     say("You wave hello.");
@@ -550,9 +737,13 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
   if (action === "move" || action === "jump") {
     check(p <= 64, "Bad direction.");
     if (action === "jump") {
-      check(now >= h.air, "Already airborne.");
+      check(
+        now >= h.air ||
+          (h.spring && !!b.boots && h.jump === 1 && h.air - now < 420),
+        "Jump recovering.",
+      );
       h.air = now + 560;
-      h.jump = 1;
+      h.jump++;
     }
     if (p < 64) advance(h, w, now, p);
   }
@@ -568,8 +759,11 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
     }
   }
   if (action === "move" || action === "jump") return;
+  const magic = !!(h.magic && b.staff);
   if (action === "strike") {
-    check(p < 64 && now - h.attack >= 365, "Blade recovering.");
+    check(p < 64 && now >= h.cool, "Weapon recovering.");
+    h.cool = now + (magic ? 730 : 365);
+    h.volley = magic ? 170 : 0;
     h.face = p;
     h.attack = now;
     let best = Infinity,
@@ -578,20 +772,22 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
       if (!hostile(t.c) && t.c !== "b") continue;
       const n = node(w, z, t.id, now),
         dist = distance(n, h);
-      if (n.wait || dist >= best || dist > 51) continue;
+      if (n.wait || dist >= best || dist > reach(h)) continue;
       if (
         dist > 10 &&
-        Math.cos(angle(p) - Math.atan2(n.y - h.y, n.x - h.x)) < 0.35
+        Math.cos(angle(p) - Math.atan2(n.y - h.y, n.x - h.x)) <
+          (magic ? 0.961 : 0.35)
       )
         continue;
       enemy = t.id;
       best = dist;
     }
     if (enemy < 0) {
-      say("Your blade cuts the air.");
+      say(magic ? "The bolt fades." : "Your blade cuts the air.");
       return;
     }
     p = enemy;
+    if (magic) h.volley = best;
   }
   const n = node(w, z, p, now),
     { c, hp, wait, name } = n;
@@ -644,14 +840,21 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
       return;
     }
     if (c === "g" || c === "G") {
-      const damage = 3 + b.blade * 2;
+      const timed = n.phase > period(z, c === "G") - 445;
+      const damage =
+        (magic ? 5 + Math.floor(b.blade / 2) : 3 + b.blade * 2) +
+        (timed ? 4 : 0);
       if (hp > damage) {
         w[keyFor(z, p)] = { hp: hp - damage, until: 0 };
-        say(name + " · dealt " + damage + " damage.");
+        say(
+          (timed ? "Perfect! " : "") + name + " · dealt " + damage + " damage.",
+        );
       } else {
         const boss = c === "G";
         remove(boss ? 120000 : 40000);
         h.kills++;
+        light();
+        if (h.mend && b.ring) h.hp = Math.min(maxHp(h), h.hp + 4);
         if (h.contract) h.bounty = Math.min(3, h.bounty + 1);
         earn(d * (boss ? 8 : 2), d * (boss ? 50 : 10));
         if (boss) {
@@ -687,6 +890,141 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
     "No such trade here.",
   );
   switch (action) {
+    case "restore": {
+      const material = (["wood", "ore", "potions"] as const)[z - 4],
+        cost = z === 6 ? 2 : 3;
+      check(!w["shrine" + z], "Already restored.");
+      check(
+        b[material] >= cost,
+        "Bring " + cost + " " + material + " to finish the repairs.",
+      );
+      b[material] -= cost;
+      w["shrine" + z] = { hp: 1, until: 0 };
+      earn(0, 45);
+      say(name + " restored for all travelers. +45 renown");
+      break;
+    }
+    case "blessing": {
+      const flag = 1 << (z - 4);
+      check(!!w["shrine" + z] && !(h.boons & flag), "No reward to collect.");
+      h.boons |= flag;
+      if (z === 4) b.coins += 15;
+      if (z === 5) b.scrap += 6;
+      if (z === 6) b.potions += 3;
+      say(
+        [
+          "Juniper smiles. The bread is warm again.",
+          "The kiln keeper gives you six scraps of tempered steel.",
+          "The bell rings. Three tonics materialize on the altar.",
+        ][z - 4],
+      );
+      break;
+    }
+    case "give13":
+    case "give14":
+    case "give15": {
+      const item = Number(action.slice(4)),
+        flag = 1 << (item - 13);
+      check(
+        !((w.ferry?.hp || 0) & flag),
+        "This piece has already been fitted.",
+      );
+      check(h.finds[item] > 0, "Search for this mythic find first.");
+      if (!--h.finds[item]) delete h.finds[item];
+      w.ferry = { hp: (w.ferry?.hp || 0) | flag, until: 0 };
+      earn(0, 35);
+      say(
+        w.ferry.hp === 7
+          ? "The ferry sails once more, for everyone!"
+          : "A piece of the ferry restored. +35 renown",
+      );
+      break;
+    }
+    case "ferry": {
+      check(
+        w.ferry?.hp === 7,
+        "Restore all three pieces of the lost ferry first.",
+      );
+      if (!h.z) warp(h, 4);
+      const bank = { x: river(h.z, 304) + 47, y: 304 };
+      Object.assign(h, bank, { anchor: bank, air: 0, jump: 0 });
+      say("The lantern boat carries you east. Seek the guardian in the north.");
+      break;
+    }
+    case "staff":
+    case "boots":
+    case "ring": {
+      const g = relicGear.find((e) => e.id === action)!;
+      check(!b[action], "Already in your pack.");
+      check(
+        b.coins >= g.coins && b.scrap >= g.cost,
+        "Need " + g.coins + " coins and " + g.cost + " scrap.",
+      );
+      b.coins -= g.coins;
+      b.scrap -= g.cost;
+      b[action] = 1;
+      if (action === "staff") h.magic = true;
+      if (action === "boots") h.spring = true;
+      if (action === "ring") h.mend = true;
+      say("Equipped " + g.name + ". " + g.story);
+      break;
+    }
+    case "cast":
+      check(!h.cast || now - h.cast > 5200, "The float is already out.");
+      h.cast = now;
+      say("Wait for the flash, then reel in!");
+      break;
+    case "reel": {
+      check(!!h.cast, "Cast your line first.");
+      const time = now - h.cast - bite(h.cast);
+      h.cast = 0;
+      if (time < 0 || time > 1300) {
+        say(
+          time < 0
+            ? "Too early! The line is empty."
+            : "It got away. Cast again.",
+        );
+        break;
+      }
+      h.fish++;
+      light();
+      earn(night(now) ? 5 : 3, 2);
+      say(
+        (night(now) ? "Moon eel · +5 coins" : "Honey trout · +3 coins") +
+          " · Hooked " +
+          drop(),
+      );
+      break;
+    }
+    case "catch":
+      check(!h.trophy && h.fish >= 3, "Catch three fish first.");
+      h.trophy = true;
+      earn(15, 35);
+      b.scrap += 4;
+      say("Angler’s medal · +4 scrap, 15 coins and 35 renown!");
+      break;
+    case "temper":
+      check(
+        b.scrap > 0 && (!h.anvil || now - h.anvil > 5000),
+        "Bring 1 scrap and wait for the iron to cool.",
+      );
+      b.scrap--;
+      h.anvil = now;
+      say("Hammer while the iron is gold!");
+      break;
+    case "hammer": {
+      check(!!h.anvil, "Heat scrap first.");
+      const t = now - h.anvil;
+      h.anvil = 0;
+      if (t < 0 || t > 4500 || Math.abs((t % 1400) - 700) > 220) {
+        say("The ingot cracked. You lost one scrap.");
+        break;
+      }
+      b.ore += 2;
+      earn(0, 2);
+      say("Perfect strike · +2 ore!");
+      break;
+    }
     case "build":
       check(beacon(w) < goal, "The beacon already shines.");
       check(b.wood >= 2 && b.scrap >= 1, "Bring 2 wood and 1 scrap.");
@@ -724,13 +1062,21 @@ export function act(h: Hero, w: World, now: number, action: string, p: number) {
       }
       const [from, to] = action === "store" ? [b, h.vault] : [h.vault, b];
       for (const k of Object.keys(from) as (keyof typeof b)[]) {
-        if (k === "blade" || k === "coat" || k === "axe") {
+        if (
+          k === "blade" ||
+          k === "coat" ||
+          k === "axe" ||
+          k === "staff" ||
+          k === "ring" ||
+          k === "boots"
+        ) {
           if (from[k] > to[k]) [from[k], to[k]] = [to[k], from[k]];
         } else {
           to[k] += from[k];
           from[k] = 0;
         }
       }
+      if (action === "store") h.magic = h.spring = h.mend = false;
       h.hp = Math.min(h.hp, maxHp(h));
       say(
         action === "store"
