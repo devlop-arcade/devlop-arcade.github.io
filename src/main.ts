@@ -87,6 +87,15 @@ function run(fn: () => Promise<unknown>) {
       err.message || "Unable to complete. Please try again.";
   });
 }
+function signIn() {
+  run(() =>
+    auth!.signinRedirect({
+      state: path + location.hash,
+      scope: "openid profile email offline_access",
+      prompt: "consent",
+    }),
+  );
+}
 function account() {
   if (!signed) {
     modal(
@@ -96,9 +105,7 @@ function account() {
             button("login", "Continue with SpacetimeAuth")
         : "<p>Sign-in isn’t configured here yet. You can still play as a guest.</p>",
     );
-    if (auth)
-      $("#login").onclick = () =>
-        run(() => auth!.signinRedirect({ state: path + location.hash }));
+    if (auth) $("#login").onclick = signIn;
     return;
   }
   const active = me();
@@ -112,7 +119,8 @@ function account() {
     <p>Use a nickname. Your name, scores and live gameplay are public.</p>
     ${button("save", "Save name")}</form>
     ${!slot ? "<details><summary>My database identity</summary><code>" + db?.identity?.toHexString() + "</code></details>" : ""}`
-      : "<p>Waiting for connection…</p>") +
+      : "<p>Reconnecting automatically…</p>" +
+        button("retry-login", "Sign in again")) +
       '<button id="logout">Sign out</button>',
   );
   if (ready) {
@@ -146,6 +154,7 @@ function account() {
       $("#add").onclick = addProfile;
     }
   }
+  if (!ready) $("#retry-login").onclick = signIn;
   $("#logout").onclick = () =>
     run(async () => {
       try {
@@ -341,7 +350,7 @@ function update() {
         .join(", ") || "No games") +
       ". Friends and account changes need a connection.";
   $("#account span").textContent =
-    me()?.name || (signed ? "Account" : "Sign in");
+    me()?.name || (signed ? (ready ? "Account" : "Reconnecting…") : "Sign in");
   const fights = $("#live-fights");
   if (fights) {
     fights.replaceChildren();

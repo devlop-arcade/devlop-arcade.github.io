@@ -53,17 +53,22 @@ export function renewLogin(previous: User) {
       )
         return next;
     } catch (error) {
-      // Keep the login on network failures. A blocked silent iframe or a
-      // rejected grant needs an interactive sign-in.
-      if (!navigator.onLine) throw error;
-      if (error instanceof ErrorResponse) {
-        if (
-          ["server_error", "temporarily_unavailable"].includes(
-            error.error ?? "",
-          )
-        )
-          throw error;
-      } else if (current.refresh_token) throw error;
+      // Timeouts, suspended iframes and network failures do not establish
+      // that the login expired, even when navigator.onLine is still true.
+      if (
+        !navigator.onLine ||
+        document.hidden ||
+        !(error instanceof ErrorResponse) ||
+        ![
+          "login_required",
+          "interaction_required",
+          "consent_required",
+          "account_selection_required",
+          "invalid_grant",
+          "access_denied",
+        ].includes(error.error ?? "")
+      )
+        throw error;
     }
     return null;
   });

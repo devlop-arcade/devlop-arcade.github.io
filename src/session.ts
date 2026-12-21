@@ -191,6 +191,7 @@ export async function init(update: () => void) {
     socket: DbConnection | undefined,
     probe: (() => void) | undefined,
     refreshing = false,
+    waitingForWake = false,
     rejected = false,
     renewed = false,
     leaving = false,
@@ -242,8 +243,11 @@ export async function init(update: () => void) {
   function resume() {
     if (leaving || !navigator.onLine || refreshing || (!signed && loginKey))
       return;
-    // A phone may suspend timers and keep a dead socket marked open.
-    // Beyond the server presence window, obtain a new ticket immediately.
+    if (waitingForWake && !document.hidden) {
+      void renew();
+      return;
+    }
+    // A phone can wake with a dead socket beyond the presence window.
     if (probe && Date.now() - lastBeat > 75000) {
       reset();
       update();
@@ -258,6 +262,10 @@ export async function init(update: () => void) {
 
   async function renew() {
     if (refreshing || !user) return;
+    // Mobile browsers freeze background requests and silent login frames.
+    // Defer the exchange until the page can actually receive the response.
+    waitingForWake = document.hidden || !navigator.onLine;
+    if (waitingForWake) return;
     refreshing = true;
     try {
       const next = await renewLogin(user);
@@ -271,7 +279,10 @@ export async function init(update: () => void) {
       reset();
       update();
     } catch {
-      if (!leaving) lost();
+      if (!leaving) {
+        rejected = true;
+        lost();
+      }
       return;
     } finally {
       refreshing = false;
@@ -447,6 +458,7 @@ export async function init(update: () => void) {
   }
   connect();
   window.addEventListener("offline", () => lost());
+  document.addEventListener("resume", resume);
   window.addEventListener("online", resume);
   window.addEventListener("focus", resume);
   document.addEventListener("visibilitychange", () => {

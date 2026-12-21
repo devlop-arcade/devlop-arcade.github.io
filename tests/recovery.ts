@@ -84,7 +84,9 @@ export async function renewWorld(page: Page, token: string) {
   const { sub } = JSON.parse(
     Buffer.from(token.split(".")[1], "base64url").toString(),
   );
-  for (const allowed of [true, false]) {
+  for (const mode of ["shared", "denied", "wake", "refresh"]) {
+    const allowed = mode !== "denied";
+    const refresh = mode === "refresh";
     const context = await browser.newContext({
       baseURL,
       viewport: { width: 390, height: 844 },
@@ -97,7 +99,11 @@ export async function renewWorld(page: Page, token: string) {
               {
                 name: "oidc.user:" + authority + ":local",
                 value: JSON.stringify({
-                  id_token: "expired-fixture",
+                  id_token: refresh
+                    ? token.split(".").slice(0, 2).join(".") + ".fixture"
+                    : "expired-fixture",
+                  refresh_token: refresh ? "fixture-refresh" : undefined,
+                  scope: "openid profile email",
                   expires_at: Date.now() / 1000 + 3600,
                   profile: { sub, exp: Math.floor(Date.now() / 1000) - 1 },
                 }),
@@ -107,11 +113,14 @@ export async function renewWorld(page: Page, token: string) {
         ],
       },
     });
-    let attempts = 0;
+    let attempts = 0,
+      discovery = 0;
     try {
       await context.route(authority + "/**", async (route) => {
         const u = new URL(route.request().url());
         if (u.pathname.endsWith("/openid-configuration")) {
+          if (mode === "wake" && ++discovery === 1)
+            return route.abort("internetdisconnected");
           return route.fulfill({
             json: {
               issuer: authority,
@@ -135,6 +144,12 @@ export async function renewWorld(page: Page, token: string) {
           });
         }
         if (u.pathname.endsWith("/token")) {
+          if (refresh) {
+            attempts++;
+            const body = new URLSearchParams(route.request().postData()!);
+            expect(body.get("grant_type")).toBe("refresh_token");
+            expect(body.get("refresh_token")).toBe("fixture-refresh");
+          }
           return route.fulfill({
             json: {
               token_type: "Bearer",
@@ -148,7 +163,27 @@ export async function renewWorld(page: Page, token: string) {
         await route.abort();
       });
       const game = await context.newPage();
-      if (allowed) {
+      if (mode === "wake" || refresh) {
+        await game.addInitScript(() =>
+          Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: true,
+          }),
+        );
+        await game.goto("/emberdeep/");
+        await expect(game.locator("#account")).toContainText("Reconnecting");
+        expect(attempts).toBe(0);
+        await game.evaluate(() => {
+          Reflect.deleteProperty(document, "hidden");
+          document.dispatchEvent(new Event("visibilitychange"));
+          window.dispatchEvent(new Event("focus"));
+        });
+        await expect(game.locator("#account")).toContainText("Apple", {
+          timeout: 12000,
+        });
+        await expect(game.locator(".ed-location")).toContainText("Hearthwick");
+        if (!refresh) expect(discovery).toBe(2);
+      } else if (allowed) {
         const other = await context.newPage();
         await Promise.all([game.goto("/emberdeep/"), other.goto("/friends/")]);
         await expect(game.locator(".ed-location")).toContainText("Hearthwick", {
@@ -169,6 +204,6 @@ export async function renewWorld(page: Page, token: string) {
     }
   }
   console.log(
-    "Expired ID token, two-tab silent renewal and sign-in fallback passed with a fixture provider",
+    "Wake after network loss, refresh token, two-tab renewal and sign-in fallback passed with a fixture provider",
   );
 }
