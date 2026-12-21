@@ -15,7 +15,9 @@ export function bundleDir(game) {
 export function digest(game) {
   const hash = createHash("sha256").update(game.id).update(game.version);
   const dir = bundleDir(game);
-  for (const file of readdirSync(dir, { recursive: true }).sort()) {
+  for (const file of readdirSync(dir, { recursive: true })
+    .map((file) => file.replaceAll("\\", "/"))
+    .sort()) {
     if (statSync(join(dir, file)).isDirectory()) continue;
     const asset =
       game.id === "smack-town" &&

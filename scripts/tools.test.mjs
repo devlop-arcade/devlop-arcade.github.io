@@ -67,7 +67,7 @@ test("scaffold is an independent local preview, never overwrites an existing rep
       { cwd: root, stdio: "pipe", encoding: "utf8" },
     );
   assert.match(run(), /github.com\/new\?owner=devlop-arcade&name=gear-test/);
-  assert.equal(git(draft, "rev-parse", "--show-toplevel"), draft);
+  assert.equal(join(git(draft, "rev-parse", "--show-toplevel")), draft);
   assert.equal(
     git(draft, "remote", "get-url", "origin"),
     "https://github.com/devlop-arcade/gear-test.git",

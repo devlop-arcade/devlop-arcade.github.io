@@ -93,13 +93,15 @@ export default defineConfig(({ command, isPreview }) => {
               resolve("dist/smack-town/arena"),
               { recursive: true },
             );
-          const files = readdirSync("dist", { recursive: true }).filter(
-            (p) =>
-              statSync("dist/" + p).isFile() &&
-              !p.startsWith("smack-town/arena/") &&
-              !p.endsWith(".html") &&
-              p !== "sw.js",
-          );
+          const files = readdirSync("dist", { recursive: true })
+            .map((p) => p.replaceAll("\\", "/"))
+            .filter(
+              (p) =>
+                statSync("dist/" + p).isFile() &&
+                !p.startsWith("smack-town/arena/") &&
+                !p.endsWith(".html") &&
+                p !== "sw.js",
+            );
           const assets = [
             "/",
             "/games/",
