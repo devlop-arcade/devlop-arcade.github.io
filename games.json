@@ -57,12 +57,12 @@
       "description": "Lead an orchard army. Capture crowns with up to eight players.",
       "repository": "devlop-arcade/fruit-wars",
       "path": "/fruit-wars/",
-      "version": "710c13a6d99408e7e36a1903b0464423519f4b84",
+      "version": "096f1b95638409268b8cc935b777de000b6b4dc1",
       "maxPlayers": 8,
       "maxScore": 10000,
       "offline": false,
       "enabled": true,
-      "bundle": "dbe515b3a5d05e6b0ed718bc7b5f70c7c2512a35e1f3b74ae2e9bb74ce2d82ff"
+      "bundle": "fe9282add5f9b252918d5a7b701d56318bdc80637ed0aa48dbae8acc6adff5e3"
     }
   ]
 }
