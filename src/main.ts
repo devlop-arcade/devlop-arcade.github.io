@@ -18,9 +18,6 @@ import {
   Play,
   ArrowRight,
   Star,
-  Maximize,
-  Minimize,
-  ChevronLeft,
 } from "lucide";
 import games from "virtual:games";
 import { createSDK } from "./sdk";
@@ -64,9 +61,6 @@ const icons = () =>
       Play,
       ArrowRight,
       Star,
-      Maximize,
-      Minimize,
-      ChevronLeft,
     },
   });
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!;
@@ -270,6 +264,7 @@ function snapshot() {
 async function startGame() {
   if (!game) return;
   if (!navigator.onLine && !game.offline) {
+    $("#board").textContent = "This game needs an internet connection.";
     window.addEventListener("online", () => void startGame(), { once: true });
     return;
   }
@@ -278,6 +273,7 @@ async function startGame() {
     $("#signinJoin").onclick = account;
     return;
   }
+  $("#board").replaceChildren();
   const service = createSDK(
     game.id,
     progressScope(),
@@ -301,9 +297,20 @@ if (path === "/") {
 } else if (path === "/games/") article.innerHTML = "<h2>Games</h2>" + grid;
 else if (game) {
   article.innerHTML = `<div class="game-layout" data-game="${game.id}"><div id="game-stage">
-    <div class="game-toolbar"><a class="back" href="/games/">${icon("chevron-left")} Games</a>
-    <strong>${game.name}</strong><button id="game-fullscreen" aria-pressed="false">${icon("maximize")}${icon("minimize")}<span>Fullscreen</span></button></div>
-    <div id="board"></div></div><section id="rankings"></section></div>`;
+    <button id="arcade-menu" aria-label="Arcade menu and friends" aria-haspopup="dialog">${icon("menu")}</button>
+    <div id="board"></div></div></div>`;
+  const panel = document.createElement("dialog");
+  panel.id = "arcade-panel";
+  panel.className = "game-layout";
+  panel.setAttribute("aria-label", "Arcade menu");
+  panel.innerHTML =
+    '<div class="panel-actions"><a href="/">Back to hub</a><a href="/games/">Games</a><button aria-label="Return to game" autofocus>' +
+    icon("x") +
+    '</button></div><section id="game-friends"></section><section id="rankings"></section>';
+  document.body.append(panel);
+  panel.querySelector("button")!.onclick = () => panel.close();
+  panel.querySelector(".panel-actions")!.after($("#tools"));
+  $("#arcade-menu").onclick = () => panel.showModal();
   enableFullscreen($("#game-stage"));
   window.addEventListener("pagehide", () => dispose(), { once: true });
 } else if (path === "/callback/")
@@ -371,15 +378,16 @@ function update() {
     prompted = true;
     account();
   }
-  if (path === "/friends/") {
-    article.innerHTML =
+  const friends = game ? $("#game-friends") : article;
+  if (game || path === "/friends/") {
+    friends.innerHTML =
       "<h2>Friends</h2><p>Everyone online is a friend. Watch a game or join an open match.</p>";
-    if (!signed) {
-      article.insertAdjacentHTML("beforeend", button("join", "Sign in"));
+    if (!signed && !game) {
+      friends.insertAdjacentHTML("beforeend", button("join", "Sign in"));
       $("#join").onclick = account;
     }
     if (!others.length)
-      article.insertAdjacentHTML(
+      friends.insertAdjacentHTML(
         "beforeend",
         boardReady
           ? "<p>No other players online yet.</p>"
@@ -409,7 +417,7 @@ function update() {
         )
           action("Join");
       }
-      article.append(row);
+      friends.append(row);
     }
   }
 }

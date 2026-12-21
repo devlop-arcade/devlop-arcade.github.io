@@ -162,7 +162,10 @@ test("SmackTown mobile practice uses only the arcade session and stays out of of
   expect(await page.locator("iframe").getAttribute("sandbox")).toBe(
     "allow-scripts",
   );
-  await page.getByRole("button", { name: "Expand", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Expand", exact: true }),
+  ).toBeHidden();
+  await expect(page.locator("iframe")).toHaveCSS("height", "840px");
   await frame.locator("#menu-solo").click();
   await frame.locator("#help-close").click();
   await expect
@@ -289,6 +292,15 @@ test("desktop leaderboard tabs stay within their column", async ({ page }) => {
     await expect(page.locator("#board").first()).toBeVisible();
     const width = await page.locator("#board").evaluate((el) => el.clientWidth);
     expect(width).toBeGreaterThan(500);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+    await page.locator("#arcade-menu").click();
+    await expect(page.locator("#rankings")).toBeVisible();
+    expect(
+      await page
+        .locator("#arcade-panel")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(1280);
   }
 });

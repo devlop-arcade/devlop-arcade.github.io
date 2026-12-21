@@ -16,8 +16,7 @@ test("All games share a full-window fallback with a reachable exit", async ({
     await page.goto("/" + name + "/");
     await expect(page.locator("#board > *").first()).toBeVisible();
     if (name === "emberdeep") await page.getByText("Try solo").click();
-    await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
-    const exit = page.getByRole("button", { name: "Exit fullscreen" });
+    const menu = page.locator("#arcade-menu");
     for (const [width, height] of [
       [390, 844],
       [844, 390],
@@ -26,7 +25,8 @@ test("All games share a full-window fallback with a reachable exit", async ({
       [1280, 850],
     ]) {
       await page.setViewportSize({ width, height });
-      await expect(exit).toBeInViewport({ ratio: 1 });
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#board")).toHaveCSS("height", height + "px");
       expect(
         await page
           .locator("#board")
@@ -42,9 +42,13 @@ test("All games share a full-window fallback with a reachable exit", async ({
         ).toBeLessThanOrEqual(1);
       else await expect(page.locator(".ed-controls")).toBeInViewport();
     }
-    await exit.click();
-    await expect(page.locator("html")).not.toHaveClass(/game-full/);
-    await expect(page.locator("#account")).toBeVisible();
+    await menu.click();
+    await expect(page.locator("#game-friends")).toContainText("Friends");
+    await page.getByRole("button", { name: "Return to game" }).click();
+    await expect(page.locator("#arcade-panel")).toBeHidden();
+    await menu.click();
+    await page.getByRole("link", { name: "Back to hub" }).click();
+    await expect(page).toHaveURL("/");
   }
 });
 
@@ -56,15 +60,14 @@ test("Fullscreen keeps a live round and handles native exit", async ({
   await page.locator(".fw-teams").click();
   await page.locator('[data-node="0"]').click();
   await page.locator(".fw-pads .linked").first().click();
-  await page.locator("#game-fullscreen").click();
   await expect(page.locator(".fw-lines path")).toHaveCount(1);
   if (await page.evaluate(() => document.fullscreenEnabled)) {
     await expect
-      .poll(() => page.evaluate(() => document.fullscreenElement?.id))
-      .toBe("game-stage");
+      .poll(() => page.evaluate(() => document.fullscreenElement?.tagName))
+      .toBe("HTML");
     await page.evaluate(() => document.exitFullscreen());
   } else await page.keyboard.press("Escape");
-  await expect(page.locator("#game-fullscreen")).toHaveText("Fullscreen");
+  await expect(page.locator("html")).toHaveClass(/game-full/);
   await expect(page.locator(".fw-teams")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -88,7 +91,6 @@ test("Fruit Wars mobile hold, slide, drag, cancel and scroll lock", async ({
   try {
     await page.goto("/fruit-wars/");
     await page.locator(".fw-select").selectOption("18");
-    await page.locator("#game-fullscreen").tap();
     const home = page.locator('[data-node="0"]');
     const wheel = page.locator(".fw-wheel");
     const cdp = await page.context().newCDPSession(page);
@@ -129,8 +131,7 @@ test("Fruit Wars mobile hold, slide, drag, cancel and scroll lock", async ({
     expect(
       await page.evaluate(() => [scrollY, document.getSelection()?.toString()]),
     ).toEqual([0, ""]);
-    await page.getByText("Exit fullscreen").tap();
-    await expect(page.locator("html")).not.toHaveClass(/game-full/);
+    await expect(page.locator("html")).toHaveClass(/game-full/);
   } finally {
     await page.close();
   }
