@@ -1,5 +1,7 @@
 name: Approved arcade release
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   pull_request:
 permissions:
@@ -22,7 +24,7 @@ jobs:
       - name: Check out registry pins and install dependencies
         working-directory: hub
         env:
-          GAMES_READ_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.GAMES_READ_TOKEN || '' }}
+          GAMES_READ_TOKEN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.GAMES_READ_TOKEN || '' }}
         run: npm run setup -- --ci
       - name: Verify hub and approved games
         working-directory: hub
@@ -31,12 +33,12 @@ jobs:
           npx playwright install --with-deps chromium
           npm run verify
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: hub/dist
   deploy:
     needs: build
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -34,7 +34,7 @@ Set CHROMIUM=/usr/bin/chromium for a system installation. The database suite nee
 
 The [hub](https://devlop-arcade.github.io/) and [Whack-a-Mole](https://devlop-arcade.github.io/whack-a-mole/) share one Pages origin. The public game source lives in [devlop-arcade/whack-a-mole](https://github.com/devlop-arcade/whack-a-mole). Clone it and this repo as siblings.
 
-Select **Approved arcade release** in GitHub Actions and dispatch on main. The workflow checks out public game sources or verifies a pinned browser bundle, builds the hub, tests the static files and uploads only hub/dist to Pages. Pushing a change alone does not publish it. The Pages source must be GitHub Actions. Keep .env.production limited to browser-visible configuration. For a private game checkout, set GAMES_READ_TOKEN using a fine-grained read-only Actions secret for that game.
+Every push to the hub’s main branch starts **Approved arcade release**. Pull requests run checks only. You can also rerun the release manually on main. The workflow checks out public game sources or verifies a pinned browser bundle, builds the hub, tests the static files and uploads only hub/dist to Pages. Verify the deployment job and the live game after each release. The Pages source must be GitHub Actions. Keep .env.production limited to browser-visible configuration. For a private game checkout, set GAMES_READ_TOKEN using a fine-grained read-only Actions secret for that game.
 
 ### Login and database
 
