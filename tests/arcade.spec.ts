@@ -45,9 +45,7 @@ test("phone navigation, guest settings and no automatic permission", async ({
     };
   });
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Whack-a-Mole" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fruit Wars" })).toBeVisible();
   await page.getByLabel("Menu").click();
   await page.getByText("Friends", { exact: true }).click();
   await page.getByLabel("Settings").click();
@@ -59,7 +57,7 @@ test("phone navigation, guest settings and no automatic permission", async ({
   await page.getByLabel("Menu").click();
   await page.getByText("Home", { exact: true }).click();
   await page.getByText("Play now").click();
-  await expect(page).toHaveURL(/\/whack-a-mole\/$/);
+  await expect(page).toHaveURL(/\/fruit-wars\/$/);
 });
 
 test("Spark Tap direct refresh, touch precision, miss, pause and offline replay", async ({
@@ -273,7 +271,10 @@ test("Fruit Wars touch routes, map selection and direct refresh", async ({
     await page.locator('[data-node="0"]').tap();
     await page.locator(".fw-pads .linked").first().tap();
     await expect(page.locator(".fw-lines path")).toHaveCount(1);
-    await expect(page.locator(".fw-lines circle").first()).toBeVisible();
+    await expect(page.locator(".fw-troop use").first()).toHaveAttribute(
+      "href",
+      /^#fw-unit-[0-6]$/,
+    );
     await page.locator('[data-node="0"]').tap();
     await expect(page.locator(".fw-lines path")).toHaveCount(0);
     expect(

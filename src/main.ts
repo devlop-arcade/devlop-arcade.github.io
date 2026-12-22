@@ -70,6 +70,7 @@ const path = location.pathname,
   article = $("article");
 const icon = (name: string) => '<i data-lucide="' + name + '"></i>';
 const game = games.find((g) => g.path === path);
+const featured = games.find((g) => g.id === "fruit-wars") ?? games[0];
 const button = (id: string, label: string) =>
   `<button class="action arc-cta" id="${id}">${label}</button>`;
 const close = () => dialog.close();
@@ -300,8 +301,7 @@ async function startGame() {
   };
 }
 if (path === "/") {
-  const first = games[0];
-  article.innerHTML = `<section class="hero"><div class="land">${first.hero}</div><div class="pitch"><span class="badge">${icon("star")} Featured game</span><h1>${first.name}</h1><p>${first.description}</p><a class="play arc-cta" href="${first.path}">${icon("play")}Play now</a></div></section>
+  article.innerHTML = `<section class="hero"><div class="land">${featured.hero}</div><div class="pitch"><span class="badge">${icon("star")} Featured game</span><h1>${featured.name}</h1><p>${featured.description}</p><a class="play arc-cta" href="${featured.path}">${icon("play")}Play now</a></div></section>
  <div id="live-fights"></div><section id="rankings"></section><div class="heading"><h2>Your games</h2><a href="/games/">View all ${icon("arrow-right")}</a></div>${grid}`;
 } else if (path === "/games/") article.innerHTML = "<h2>Games</h2>" + grid;
 else if (game) {
@@ -331,7 +331,7 @@ else if (path !== "/friends/")
 if ($("#rankings"))
   refreshRanking = leaderboard(
     $("#rankings"),
-    game?.id ?? games[0].id,
+    game?.id ?? featured.id,
     account,
   );
 let prompted = false;

@@ -123,7 +123,20 @@ test("Fruit Wars mobile hold, slide, drag, cancel and scroll lock", async ({
     await wheel.getByLabel("Close fruit picker").tap();
     await expect(wheel).toBeHidden();
     await touch("touchStart", await center(home));
-    await touch("touchMove", await center(page.locator('[data-node="8"]')));
+    const start = await center(home);
+    const target = page.locator('[data-node="8"]');
+    const end = await center(target);
+    // A short swipe can end inside the starting post.
+    await touch("touchMove", {
+      x: start.x + (end.x - start.x) * 0.25,
+      y: start.y + (end.y - start.y) * 0.25,
+    });
+    await expect(target).toHaveClass(/fw-snap/);
+    await expect(target).toHaveAttribute("data-matchup", /^(↑↑?|↓↓?|–)$/);
+    await expect(page.locator(".fw-fogged[data-matchup]")).toHaveCount(0);
+    expect(
+      await target.evaluate((el) => getComputedStyle(el, "::before").content),
+    ).toBe(JSON.stringify(await target.getAttribute("data-matchup")));
     await touch("touchEnd");
     await expect(page.locator(".fw-lines path")).toHaveCount(1);
     await home.tap();

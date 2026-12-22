@@ -50,6 +50,11 @@ export async function fruitBrowser(
     await a.locator('[data-node="0"]').click();
     await a.locator(".fw-pads .linked").first().click();
     await expect(guest.locator(".fw-lines path")).toHaveCount(1);
+    await expect(guest.locator(".fw-troop use").first()).toHaveAttribute(
+      "href",
+      /^#fw-unit-[0-6]$/,
+    );
+    await expect(guest.locator("[data-matchup]")).toHaveCount(0);
     await expect(b.locator(".fw-lines path")).toHaveCount(0);
     await expect(b.locator(".fw-lines circle")).toHaveCount(0);
     await a.goto("/friends/");
