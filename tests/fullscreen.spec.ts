@@ -26,6 +26,11 @@ test("All games share a full-window fallback with a reachable exit", async ({
     ]) {
       await page.setViewportSize({ width, height });
       await expect(menu).toBeInViewport({ ratio: 1 });
+      if (name === "spark-tap") {
+        const bounds = (await menu.boundingBox())!;
+        const field = (await page.locator(".st-field").boundingBox())!;
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(field.y);
+      }
       await expect(page.locator("#board")).toHaveCSS("height", height + "px");
       expect(
         await page

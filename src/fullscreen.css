@@ -137,6 +137,14 @@ html.game-full body {
 #game-stage.is-fullscreen .st-bar button:last-child {
   display: none;
 }
+/* Keep the menu outside the random tap targets, even on narrow phones. */
+[data-game="spark-tap"] #arcade-menu {
+  top: env(safe-area-inset-top);
+}
+#game-stage .spark-tap .st-stats {
+  margin-left: 44px;
+  min-height: 44px;
+}
 #game-stage.is-fullscreen .spark-tap {
   max-width: 1000px;
   height: 100%;
